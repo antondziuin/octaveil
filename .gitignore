@@ -1,0 +1,10 @@
+node_modules/
+site/dist/
+.env*
+*.log
+.DS_Store
+inbox/
+output/
+*.tmp
+__pycache__/
+.playwright/

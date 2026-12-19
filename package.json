@@ -1,0 +1,43 @@
+{
+  "name": "octaveil",
+  "version": "0.2.0",
+  "description": "A depth-aware octahedral impostor baker and a standalone WebGL 2 player",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Anton Dziuin (https://github.com/antondziuin)",
+  "homepage": "https://octaveil.dziuin.dev/",
+  "repository": "github:antondziuin/octaveil",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    ".": "./client/index.js",
+    "./server": "./server/bake.js"
+  },
+  "bin": {
+    "octaveil": "./server/cli.js"
+  },
+  "scripts": {
+    "island": "blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python examples/island.py",
+    "bake": "node server/cli.js",
+    "examples": "node examples/bake.js",
+    "serve": "node server/http.js",
+    "dev": "vite site",
+    "build": "vite build site --base=./",
+    "preview": "vite preview site",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "occt-import-js": "0.0.23",
+    "playwright-core": "1.66.1",
+    "sharp": "0.35.6",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource-variable/space-grotesk": "5.3.1",
+    "prettier": "3.10.3",
+    "vite": "8.4.4"
+  }
+}

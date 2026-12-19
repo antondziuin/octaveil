@@ -1,0 +1,229 @@
+/*
+Copyright 2026 Anton Dziuin
+SPDX-License-Identifier: Apache-2.0
+*/
+import { orbit, frameSize, columns } from './pose.js';
+import { cellBasis, cellDirection, encodeOctahedron, barycentricTri } from './projection.js';
+import { projectVS, projectFS, fullVS, blendFS } from './shaders.js';
+
+export function validate(m) {
+  if (
+    m.format !== 'octaveil/1' ||
+    ![m.grid, m.side].every(Number.isInteger) ||
+    m.grid < 3 ||
+    m.grid > 33 ||
+    m.side < 32 ||
+    m.side > 1024 ||
+    m.side * m.grid > 4096 ||
+    !/^color-[0-9a-f]{16}\.webp$/.test(m.color) ||
+    !/^depth-[0-9a-f]{16}\.ovz$/.test(m.depth)
+  )
+    throw Error('Invalid Octaveil manifest');
+  return m.grid * m.side;
+}
+export function unpackDepth(bytes, width) {
+  const n = width * width;
+  if (bytes.length !== 2 * n) throw Error('Truncated depth field');
+  const result = new Uint16Array(n);
+  for (let row = 0; row < n; row += width) {
+    let q = 0;
+    for (let i = row; i < row + width; i++) {
+      q = (q + bytes[i] + (bytes[i + n] << 8)) & 65535;
+      result[i] = q;
+    }
+  }
+  return result;
+}
+async function loadDepth(response, width) {
+  const reader = response.body.pipeThrough(new DecompressionStream('gzip')).getReader();
+  const data = new Uint8Array(width * width * 2);
+  let offset = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (offset + value.length > data.length) {
+      await reader.cancel();
+      throw Error('Oversize depth field');
+    }
+    data.set(value, offset);
+    offset += value.length;
+  }
+  return unpackDepth(data.subarray(0, offset), width);
+}
+function compile(g, vs, fs) {
+  const p = g.createProgram();
+  for (const [stage, code] of [
+    [g.VERTEX_SHADER, vs],
+    [g.FRAGMENT_SHADER, fs],
+  ]) {
+    const s = g.createShader(stage);
+    g.shaderSource(s, code);
+    g.compileShader(s);
+    if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(s));
+    g.attachShader(p, s);
+    g.deleteShader(s);
+  }
+  g.linkProgram(p);
+  if (!g.getProgramParameter(p, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(p));
+  const u = {};
+  for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) {
+    const name = g.getActiveUniform(p, i).name;
+    u[name] = g.getUniformLocation(p, name);
+  }
+  return { p, u };
+}
+function lattice(side) {
+  const ids = new Uint32Array((side - 1) ** 2 * 6);
+  let k = 0;
+  for (let y = 0; y < side - 1; y++)
+    for (let x = 0; x < side - 1; x++) {
+      const a = y * side + x;
+      ids[k++] = a;
+      ids[k++] = a + 1;
+      ids[k++] = a + side;
+      ids[k++] = a + side;
+      ids[k++] = a + 1;
+      ids[k++] = a + side + 1;
+    }
+  return ids;
+}
+// The player owns this canvas. Draw on demand or from your animation loop.
+export async function createViewer(canvas, url, { signal, attribution } = {}) {
+  const root = new URL(url, document.baseURI);
+  async function get(path) {
+    const r = await fetch(new URL(path, root), { signal });
+    if (!r.ok) throw Error('Octaveil: HTTP ' + r.status);
+    return r;
+  }
+  const meta = await (await get(root)).json();
+  const width = validate(meta),
+    { grid, side } = meta;
+  const [blob, depth] = await Promise.all([
+    get(meta.color).then((r) => r.blob()),
+    get(meta.depth).then((r) => loadDepth(r, width)),
+  ]);
+  const image = await createImageBitmap(blob, {
+    colorSpaceConversion: 'none',
+    premultiplyAlpha: 'none',
+  });
+  if (image.width !== width || image.height !== width) {
+    image.close();
+    throw Error('Atlas dimensions do not match');
+  }
+  const g = canvas.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: true });
+  if (!g) {
+    image.close();
+    throw Error('WebGL 2 is required');
+  }
+  const project = compile(g, projectVS, projectFS),
+    blend = compile(g, fullVS, blendFS);
+  const flat = g.TEXTURE_2D,
+    array = g.TEXTURE_2D_ARRAY;
+  function texture(target, filter) {
+    const tex = g.createTexture();
+    g.bindTexture(target, tex);
+    g.texParameteri(target, g.TEXTURE_MIN_FILTER, filter);
+    g.texParameteri(target, g.TEXTURE_MAG_FILTER, filter);
+    for (const axis of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T])
+      g.texParameteri(target, axis, g.CLAMP_TO_EDGE);
+    return tex;
+  }
+  const rgb = texture(flat, g.LINEAR);
+  g.texImage2D(flat, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, image);
+  image.close();
+  const z = texture(flat, g.NEAREST);
+  g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
+  g.texImage2D(flat, 0, g.R16UI, width, width, 0, g.RED_INTEGER, g.UNSIGNED_SHORT, depth);
+  const vao = g.createVertexArray(),
+    idx = g.createBuffer();
+  g.bindVertexArray(vao);
+  g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, idx);
+  const indices = lattice(side);
+  g.bufferData(g.ELEMENT_ARRAY_BUFFER, indices, g.STATIC_DRAW);
+  const fbo = g.createFramebuffer();
+  let layers,
+    depths,
+    w = 0,
+    h = 0,
+    dead = false;
+  function resize() {
+    if (w === canvas.width && h === canvas.height) return;
+    w = canvas.width;
+    h = canvas.height;
+    if (layers) {
+      g.deleteTexture(layers);
+      g.deleteTexture(depths);
+    }
+    layers = texture(array, g.NEAREST);
+    g.texStorage3D(array, 1, g.RGBA8, w, h, 3);
+    depths = texture(array, g.NEAREST);
+    g.texStorage3D(array, 1, g.DEPTH_COMPONENT24, w, h, 3);
+  }
+  function draw({ yaw = 0.45, pitch = 0.16, zoom = 1 } = {}) {
+    if (dead || !canvas.width || !canvas.height || g.isContextLost()) return;
+    resize();
+    const cam = orbit(yaw, pitch);
+    const { cells, weights } = barycentricTri(...encodeOctahedron(...cam.fwd), grid);
+    g.bindVertexArray(vao);
+    g.viewport(0, 0, w, h);
+    g.bindFramebuffer(g.FRAMEBUFFER, fbo);
+    g.enable(g.DEPTH_TEST);
+    g.useProgram(project.p);
+    g.activeTexture(g.TEXTURE0);
+    g.bindTexture(flat, rgb);
+    g.activeTexture(g.TEXTURE1);
+    g.bindTexture(flat, z);
+    const u = project.u;
+    g.uniform1i(u.uColor, 0);
+    g.uniform1i(u.uDepth, 1);
+    g.uniform1i(u.uSide, side);
+    g.uniformMatrix3fv(u.uCamera, false, columns(cam));
+    g.uniform2fv(u.uFrame, frameSize(w / h, zoom));
+    g.clearColor(0, 0, 0, 0);
+    for (let k = 0; k < 3; k++) {
+      const [x, y] = cells[k];
+      g.framebufferTextureLayer(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, layers, 0, k);
+      g.framebufferTextureLayer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, depths, 0, k);
+      g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+      g.uniform2i(u.uCell, x, y);
+      g.uniformMatrix3fv(u.uSource, false, columns(cellBasis(cellDirection(x, y, 'full', grid))));
+      g.drawElements(g.TRIANGLES, indices.length, g.UNSIGNED_INT, 0);
+    }
+    g.bindFramebuffer(g.FRAMEBUFFER, null);
+    g.disable(g.DEPTH_TEST);
+    g.clear(g.COLOR_BUFFER_BIT);
+    g.useProgram(blend.p);
+    g.activeTexture(g.TEXTURE0);
+    g.bindTexture(array, layers);
+    g.activeTexture(g.TEXTURE1);
+    g.bindTexture(array, depths);
+    g.uniform1i(blend.u.uLayers, 0);
+    g.uniform1i(blend.u.uZ, 1);
+    g.uniform3fv(blend.u.uWeights, weights);
+    g.drawArrays(g.TRIANGLES, 0, 3);
+  }
+  function dispose() {
+    if (credit && !attribution) credit.remove();
+    dead = true;
+    for (const t of [rgb, z, layers, depths]) if (t) g.deleteTexture(t);
+    g.deleteBuffer(idx);
+    g.deleteVertexArray(vao);
+    g.deleteFramebuffer(fbo);
+    g.deleteProgram(project.p);
+    g.deleteProgram(blend.p);
+  }
+  // A dedicated host is useful for fullscreen containers and responsive embeds.
+  const credit = attribution === false ? null : attribution || document.createElement('a');
+  if (credit) {
+    credit.href = 'https://octaveil.dziuin.dev/';
+    credit.textContent = 'Octaveil · © 2026 Anton Dziuin';
+    credit.target = '_blank';
+    credit.rel = 'noopener';
+    if (!attribution) {
+      credit.style.cssText =
+        'display:block;width:fit-content;padding:6px 10px;background:#fff;color:#3129aa;font:600 14px/1.4 system-ui;text-decoration:underline';
+      canvas.after(credit);
+    }
+  }
+  return { draw, dispose, meta };
+}

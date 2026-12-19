@@ -1,0 +1,208 @@
+<!doctype html>
+<!--
+Copyright 2026 Anton Dziuin
+SPDX-License-Identifier: Apache-2.0
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Octaveil — Depth-aware 3D impostors</title>
+    <meta
+      name="description"
+      content="Compare a live 3D model with a depth-aware octahedral impostor. Bake a scene once and render it in WebGL 2 without shipping the source mesh."
+    />
+    <link rel="icon" href="/mark.svg" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap nav">
+        <a class="brand" href="./"
+          ><img width="34" height="36" src="/mark.svg" alt="" />Octaveil</a
+        >
+        <nav>
+          <a href="#demo">Playground</a><a href="#how">How it works</a
+          ><a href="#formats">Formats</a>
+        </nav>
+        <a class="repo" href="https://github.com/antondziuin/octaveil"
+          ><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <path
+              d="M12 .6A11.7 11.7 0 0 0 8.3 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.8.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1.1.1-.8.4-1.3.8-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11 11 0 0 1 6 0c2.3-1.6 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.1c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"
+            /></svg
+          >GitHub <span data-icon="arrow"></span
+        ></a>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="intro" id="demo">
+        <div>
+          <h1>3D without the <em>mesh.</em></h1>
+          <p>
+            Bake a model into depth-aware views. Rotate it in WebGL with no
+            source geometry.
+          </p>
+        </div>
+        <div class="switch" role="group" aria-label="View mode">
+          <button data-mode="compare" aria-pressed="true">
+            <span data-icon="split"></span>Compare</button
+          ><button data-mode="source">Original</button
+          ><button data-mode="impostor">Impostor</button>
+        </div>
+      </section>
+      <section id="lab" aria-label="Interactive viewer">
+        <div
+          id="stage"
+          data-mode="compare"
+          tabindex="0"
+          aria-label="Drag to orbit. Use arrow keys to rotate and plus or minus to zoom."
+        >
+          <div class="field"></div>
+          <div class="shadow"></div>
+          <canvas id="source" aria-label="Original model"></canvas>
+          <canvas id="result" aria-label="Octaveil impostor"></canvas>
+          <div class="tag original">
+            <span data-icon="cube"></span>Original
+            <span class="info" id="tri"></span>
+          </div>
+          <div class="tag baked">
+            <span data-icon="prism"></span>Impostor
+            <span class="info" id="views"></span>
+          </div>
+          <div id="line"><div class="grip" data-icon="grip"></div></div>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value="50"
+            aria-label="Comparison divider"
+            id="slider"
+          />
+          <a
+            id="author"
+            href="https://octaveil.dziuin.dev/"
+            target="_blank"
+            rel="noopener"
+            >Octaveil · © 2026 Anton Dziuin</a
+          >
+          <div id="tools">
+            <button
+              id="spin"
+              aria-label="Auto rotate"
+              aria-pressed="false"
+              title="Auto rotate"
+              data-icon="play"
+            ></button
+            ><button
+              id="reset"
+              title="Reset view"
+              aria-label="Reset view"
+              data-icon="reset"
+            ></button
+            ><button
+              id="expand"
+              title="Fullscreen"
+              aria-label="Fullscreen"
+              data-icon="expand"
+            ></button>
+          </div>
+          <div id="loading" role="status">Loading Island…</div>
+        </div>
+        <div class="deck">
+          <div id="models" role="group" aria-label="Example models"></div>
+          <div class="meta">
+            <div>Source GLB<strong id="sourceSize">—</strong></div>
+            <div>Impostor<strong id="bakeSize">—</strong></div>
+            <a
+              href="#"
+              id="download"
+              title="Download example"
+              data-icon="download"
+              aria-label="Download source GLB"
+            ></a>
+          </div>
+        </div>
+      </section>
+      <div class="caption">
+        <span id="caption"
+          >Compare uses both assets. Impostor mode loads only the baked views on
+          a fresh visit.</span
+        ><button id="share"><span data-icon="link"></span>Copy link</button>
+      </div>
+      <div class="attributions">
+        <a id="credit" target="_blank" rel="noopener"></a> ·
+        <a
+          href="https://github.com/antondziuin/octaveil/blob/main/examples/LICENSE.md"
+          >Model credits &amp; terms ↗</a
+        >
+      </div>
+      <section id="how" class="below">
+        <div class="eyebrow">01 / Pipeline</div>
+        <h2>How it works</h2>
+        <div class="steps">
+          <article>
+            <span data-icon="cube"></span>
+            <h3>Import a scene</h3>
+            <p>
+              Start with a static model and its materials. The server frames the
+              object and lights it in a neutral studio.
+            </p>
+          </article>
+          <article>
+            <span data-icon="prism"></span>
+            <h3>Bake the views</h3>
+            <p>
+              Sample a sphere of viewing angles on an octahedral grid. Store
+              color in WebP and depth as a separate 16-bit field.
+            </p>
+          </article>
+          <article>
+            <span data-icon="split"></span>
+            <h3>Render in the browser</h3>
+            <p>
+              The shader reprojects three nearby views and blends visible
+              surfaces as the camera moves. Lighting stays baked in.
+            </p>
+          </article>
+        </div>
+        <p class="note">
+          Impostors trade mesh detail for a fixed sampling budget. Simple models
+          can have smaller source files. Look closely at thin parts and
+          overlapping surfaces to see where the views differ.
+        </p>
+      </section>
+      <section class="below" id="formats">
+        <div class="eyebrow">02 / Input</div>
+        <h2>Supported formats</h2>
+        <div class="formats">
+          <b>Scene &amp; mesh</b>
+          <p>
+            GLB, glTF, OBJ + MTL, FBX, Collada, 3DS, STL, PLY, 3MF, AMF, VRML,
+            VTK, VTP
+          </p>
+          <b>CAD</b>
+          <p>STEP, IGES, BREP</p>
+          <b>With Blender</b>
+          <p>USD, USDA, USDC, USDZ, BLEND, Alembic</p>
+        </div>
+        <p>
+          Static triangle surfaces only. Material and texture fidelity varies by
+          importer.
+          <a href="https://github.com/antondziuin/octaveil#formats"
+            >Read the format notes ↗</a
+          >
+        </p>
+      </section>
+      <footer>
+        <a href="https://octaveil.dziuin.dev/"><b>Octaveil</b></a
+        ><a href="https://github.com/antondziuin">Anton Dziuin</a
+        ><a href="https://github.com/antondziuin/octaveil/tree/v0.2.0"
+          >Source · Apache 2.0</a
+        ><a href="./NOTICE.txt">Notice</a><a href="./LICENSE.txt">License</a
+        ><a href="https://github.com/antondziuin/octaveil#quick-start"
+          >Get started ↗</a
+        >
+      </footer>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
