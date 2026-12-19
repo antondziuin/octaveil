@@ -72,12 +72,12 @@ async function convert(input, ext, temp) {
   }
   return { file: input, ext };
 }
-async function render(file, ext, grid, side) {
+async function render(file, ext, grid, side, layers) {
   const root = dirname(file),
     size = grid * side,
     length = size * size * 4;
-  const buffers = [Buffer.alloc(length), Buffer.alloc(length)],
-    offset = [0, 0];
+  const buffers = Array.from({ length: layers * 2 }, () => Buffer.alloc(length)),
+    offset = buffers.map(() => 0);
   bundle ??= build({
     entryPoints: [join(here, 'capture.js')],
     bundle: true,
@@ -114,10 +114,11 @@ async function render(file, ext, grid, side) {
           });
         if (key === '/capture.js')
           return await route.fulfill({ contentType: 'text/javascript', body: Buffer.from(js) });
-        if (/^\/transfer\/[01]$/.test(key) && req.method() === 'POST') {
+        if (/^\/transfer\/[0-3]$/.test(key) && req.method() === 'POST') {
           const chunk = req.postDataBuffer(),
             k = Number(key.at(-1));
-          if (chunk.length + offset[k] > length) throw Error('Unexpected readback length');
+          if (k >= buffers.length || chunk.length + offset[k] > length)
+            throw Error('Unexpected readback length');
           chunk.copy(buffers[k], offset[k]);
           offset[k] += chunk.length;
           return await route.fulfill({ status: 204 });
@@ -139,6 +140,7 @@ async function render(file, ext, grid, side) {
         ext,
         grid,
         side,
+        layers,
       }),
       new Promise((_, reject) => {
         timer = setTimeout(() => reject(Error('Capture timed out')), 240000);
@@ -169,7 +171,12 @@ export function packDepth(raw, width) {
   if (!hits) throw Error('No visible depth samples');
   return gzipSync(bytes, { level: 6 });
 }
-export async function bake(input, output, { grid = 13, side = 288, quality = 94 } = {}) {
+export async function bake(
+  input,
+  output,
+  { grid = 13, side = 288, quality = 94, layers = 1 } = {},
+) {
+  if (layers !== 1 && layers !== 2) throw Error('Use 1 or 2 depth layers');
   if (
     ![side, grid, quality].every(Number.isInteger) ||
     side < 32 ||
@@ -190,32 +197,39 @@ export async function bake(input, output, { grid = 13, side = 288, quality = 94 
   const tmp = await mkdtemp(join(tmpdir(), 'octaveil-'));
   try {
     const { file, ext } = await convert(path, type, tmp);
-    const {
-      buffers: [pixels, raw],
-      triangles,
-    } = await render(file, ext, grid, side);
+    const { buffers, triangles } = await render(file, ext, grid, side, layers);
     const width = grid * side;
-    const depth = packDepth(raw, width);
-    const color = await sharp(pixels, { raw: { width, height: width, channels: 4 } })
-      .webp({ quality, alphaQuality: 100, effort: 4 })
-      .toBuffer();
+    await mkdir(output, { recursive: true });
+    async function encode(pixels, raw) {
+      const depth = packDepth(raw, width);
+      const color = await sharp(pixels, { raw: { width, height: width, channels: 4 } })
+        .webp({ quality, alphaQuality: 100, effort: 4 })
+        .toBuffer();
+      const files = {
+        color: 'color-' + hash(color) + '.webp',
+        depth: 'depth-' + hash(depth) + '.ovz',
+        bytes: color.length + depth.length,
+      };
+      for (const [key, bytes] of [
+        ['depth', depth],
+        ['color', color],
+      ]) {
+        const dest = join(output, files[key]);
+        if (!existsSync(dest) || hash(await readFile(dest)) !== hash(bytes))
+          await writeFile(dest, bytes);
+      }
+      return files;
+    }
     const manifest = {
       format: 'octaveil/1',
       grid,
       side,
       triangles,
-      color: 'color-' + hash(color) + '.webp',
-      depth: 'depth-' + hash(depth) + '.ovz',
-      bytes: color.length + depth.length,
+      ...(await encode(buffers[0], buffers[1])),
     };
-    await mkdir(output, { recursive: true });
-    for (const [key, bytes] of [
-      ['depth', depth],
-      ['color', color],
-    ]) {
-      const dest = join(output, manifest[key]);
-      if (!existsSync(dest) || hash(await readFile(dest)) !== hash(bytes))
-        await writeFile(dest, bytes);
+    if (layers === 2 && buffers[3].some((b, i) => i % 4 < 2 && b !== 0)) {
+      manifest.back = await encode(buffers[2], buffers[3]);
+      manifest.bytes += manifest.back.bytes;
     }
     const pending = join(output, '.' + basename(tmp) + '.tmp');
     await writeFile(pending, JSON.stringify(manifest, null, 2) + '\n');

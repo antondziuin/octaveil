@@ -114,7 +114,43 @@ async function importMesh(url, ext, renderer) {
 
 // Both attachments share a single visibility pass. Numeric depth never enters
 // an image decoder. Rows stay bottom-up from readPixels to texImage2D.
-window.capture = async ({ url, ext, grid, side }) => {
+// For each camera, render the nearest surface strictly behind its first
+// visible sample. Keep the original material/shader untouched for pass 1.
+function peelMaterials(model, firstDepth) {
+  const clones = new Map(),
+    meshes = [];
+  function peel(m) {
+    if (clones.has(m)) return clones.get(m);
+    const clone = m.clone();
+    clone.customProgramCacheKey = () => 'octaveil-peel:' + m.customProgramCacheKey();
+    clone.onBeforeCompile = (shader, renderer) => {
+      m.onBeforeCompile(shader, renderer);
+      shader.uniforms.firstDepth = { value: firstDepth };
+      const main = /void\s+main\s*\(\s*\)\s*\{/;
+      if (!main.test(shader.fragmentShader)) throw Error('Cannot peel this material');
+      shader.fragmentShader =
+        'uniform highp sampler2D firstDepth;\n' +
+        shader.fragmentShader.replace(
+          main,
+          `void main() {
+          float front = texelFetch(firstDepth, ivec2(gl_FragCoord.xy), 0).r;
+          if (gl_FragCoord.z <= front + 0.001) discard;`,
+        );
+    };
+    clones.set(m, clone);
+    return clone;
+  }
+  model.traverseVisible((mesh) => {
+    if (!mesh.isMesh) return;
+    const mat = mesh.material;
+    meshes.push([mesh, mat, Array.isArray(mat) ? mat.map(peel) : peel(mat)]);
+  });
+  return (layer) => {
+    for (const entry of meshes) entry[0].material = entry[1 + layer];
+  };
+}
+
+window.capture = async ({ url, ext, grid, side, layers }) => {
   const renderer = new T.WebGLRenderer({ alpha: true, preserveDrawingBuffer: false });
   const model = await importMesh(url, ext, renderer);
   const { scene, triangles } = studio(model, renderer);
@@ -124,6 +160,18 @@ window.capture = async ({ url, ext, grid, side }) => {
     depthTexture: new T.DepthTexture(side, side),
   });
   const out = new T.WebGLRenderTarget(size, size, { count: 2, depthBuffer: false });
+  const targets = [rt],
+    outputs = [out];
+  const useLayer = layers === 2 ? peelMaterials(model, rt.depthTexture) : null;
+  if (useLayer) {
+    targets.push(
+      new T.WebGLRenderTarget(side, side, {
+        type: T.HalfFloatType,
+        depthTexture: new T.DepthTexture(side, side),
+      }),
+    );
+    outputs.push(new T.WebGLRenderTarget(size, size, { count: 2, depthBuffer: false }));
+  }
   const resolve = new T.ShaderMaterial({
     glslVersion: T.GLSL3,
     depthTest: false,
@@ -157,17 +205,34 @@ window.capture = async ({ url, ext, grid, side }) => {
   for (let j = 0; j < grid; j++) {
     for (let i = 0; i < grid; i++) {
       const basis = cellBasis(cellDirection(i, j, 'full', grid));
-      renderer.setRenderTarget(rt);
-      renderer.clear();
-      renderer.render(scene, cameraFor(basis));
-      out.viewport.set(i * side, j * side, side, side);
-      renderer.setRenderTarget(out);
-      renderer.render(quad, ortho);
+      const camera = cameraFor(basis);
+      for (let layer = 0; layer < layers; layer++) {
+        useLayer?.(layer);
+        const target = targets[layer],
+          atlas = outputs[layer];
+        renderer.setRenderTarget(target);
+        renderer.clear();
+        renderer.render(scene, camera);
+        resolve.uniforms.rgb.value = target.texture;
+        resolve.uniforms.dz.value = target.depthTexture;
+        atlas.viewport.set(i * side, j * side, side, side);
+        renderer.setRenderTarget(atlas);
+        renderer.render(quad, ortho);
+      }
     }
   }
   const pixels = new Uint8Array(size * size * 4);
-  for (let channel = 0; channel < 2; channel++) {
-    renderer.readRenderTargetPixels(out, 0, 0, size, size, pixels, 0, channel);
+  for (let channel = 0; channel < 2 * layers; channel++) {
+    renderer.readRenderTargetPixels(
+      outputs[channel >> 1],
+      0,
+      0,
+      size,
+      size,
+      pixels,
+      0,
+      channel % 2,
+    );
     for (let i = 0; i < pixels.length; i += 4194304) {
       const reply = await fetch('/transfer/' + channel, {
         method: 'POST',
