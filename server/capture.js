@@ -20,7 +20,7 @@ import { AMFLoader } from 'three/addons/loaders/AMFLoader.js';
 import { ThreeMFLoader } from 'three/addons/loaders/3MFLoader.js';
 
 import { cellBasis, cellDirection } from '../client/projection.js';
-import { studio, cameraFor } from './studio.js';
+import { studio, createStudioCamera } from './studio.js';
 
 const formats = {
   fbx: FBXLoader,
@@ -202,6 +202,7 @@ window.capture = async ({ url, ext, grid, side, layers }) => {
   quad.frustumCulled = false;
   renderer.autoClear = false;
   const ortho = new T.Camera();
+  const cameraFor = createStudioCamera();
   for (let j = 0; j < grid; j++) {
     for (let i = 0; i < grid; i++) {
       const basis = cellBasis(cellDirection(i, j, 'full', grid));

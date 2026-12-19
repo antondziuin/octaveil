@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 · 2026-12-19
+
+- Reuse the studio camera during orbit and baking. This prevents Three.js from allocating a new refraction buffer every frame on scenes with glass, including Rover and Watch.
+
 ## 0.3.0 · 2026-12-19
 
 - Bake a second depth layer and retain visible patches within a per-model byte budget.

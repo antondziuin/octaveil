@@ -4,7 +4,7 @@ SPDX-License-Identifier: Apache-2.0
 */
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { studio, cameraFor } from '../server/studio.js';
+import { studio, createStudioCamera } from '../server/studio.js';
 import { orbit } from '../client/pose.js';
 const contexts = new WeakMap();
 export async function reference(canvas, url, signal) {
@@ -41,9 +41,11 @@ export async function reference(canvas, url, signal) {
     contexts.get(canvas) ?? new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
   contexts.set(canvas, renderer);
   const rig = studio(root, renderer);
+  const cameraFor = createStudioCamera();
+  const v = new T.Vector2();
   return {
     draw({ yaw, pitch, zoom }) {
-      const v = renderer.getSize(new T.Vector2());
+      renderer.getSize(v);
       if (v.x !== canvas.width || v.y !== canvas.height)
         renderer.setSize(canvas.width, canvas.height, false);
       renderer.render(rig.scene, cameraFor(orbit(yaw, pitch), canvas.width / canvas.height, zoom));

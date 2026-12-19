@@ -150,6 +150,18 @@ test(
             `Silhouette mismatch at ${deg} degrees: ${mismatch}/${total}`,
           );
       }
+      // The watch uses transmission. A moving camera must keep the same
+      // render target after warm-up, even when zoom changes.
+      const gl = original.getContext("webgl2");
+      const makeTexture = gl.createTexture.bind(gl);
+      let allocations = 0;
+      gl.createTexture = () => {
+        allocations++;
+        return makeTexture();
+      };
+      for (let i = 0; i < 48; i++)
+        mesh.draw({ yaw: i * 0.1, pitch: 0.26, zoom: 1 + i / 100 });
+      if (allocations) throw Error("Orbit allocated " + allocations + " textures");
       mesh.dispose();
       const a = canvas.nextElementSibling;
       const visible = a.offsetWidth > 0 && a.offsetHeight > 0;

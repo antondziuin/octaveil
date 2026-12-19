@@ -57,11 +57,22 @@ export function studio(model, renderer) {
     },
   };
 }
-export function cameraFor(basis, aspect = 1, zoom = 1) {
-  const [x, y] = frameSize(aspect, zoom);
-  const camera = new T.OrthographicCamera(-x, x, y, -y, 1, 3);
-  camera.position.set(...basis.fwd).multiplyScalar(2);
-  camera.up.set(...basis.up);
-  camera.lookAt(0, 0, 0);
-  return camera;
+// Three.js caches a transmission target per camera ID. Keep one camera
+// per studio so glass materials can reuse that target throughout an orbit.
+export function createStudioCamera() {
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 3);
+  return function cameraFor(basis, aspect = 1, zoom = 1) {
+    const [x, y] = frameSize(aspect, zoom);
+    if (camera.right !== x || camera.top !== y) {
+      camera.left = -x;
+      camera.right = x;
+      camera.bottom = -y;
+      camera.top = y;
+      camera.updateProjectionMatrix();
+    }
+    camera.position.set(...basis.fwd).multiplyScalar(2);
+    camera.up.set(...basis.up);
+    camera.lookAt(0, 0, 0);
+    return camera;
+  };
 }
