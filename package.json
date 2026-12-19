@@ -1,6 +1,6 @@
 {
   "name": "octaveil",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "A depth-aware octahedral impostor baker and a standalone WebGL 2 player",
   "type": "module",
   "license": "Apache-2.0",

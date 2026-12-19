@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 · 2026-12-19
+
+- Bake a second depth layer and retain visible patches within a per-model byte budget.
+- Store nonempty 8 × 8 depth blocks on the GPU by default for sparse bakes. Optional color paging trades exact filtering for lower memory use.
+- Use Sparse 20 in all three gallery scenes. The default CLI bake still produces a single layer.
+- Continue supporting existing single-layer files and WebGL 2 viewers.
+
 ## 0.2.1 · 2026-12-19
 
 - Follow the octahedral fold when choosing three source views on odd grids.

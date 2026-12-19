@@ -5,5 +5,15 @@
   "triangles": 199521,
   "color": "color-d5880b04fc7eda6e.webp",
   "depth": "depth-85316db2dd765555.ovz",
-  "bytes": 6678893
+  "bytes": 8007441,
+  "back": {
+    "side": 312,
+    "color": "color-ae714d725b2d8b26.webp",
+    "depth": "depth-c81f16d2bfcb4b79.ovz",
+    "bytes": 1328548,
+    "sparse": {
+      "step": 64,
+      "scale": 4
+    }
+  }
 }

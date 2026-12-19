@@ -39,7 +39,7 @@ const result = await bake('model.glb', 'output/preview', { grid: 13, side: 256 }
 console.log(result.bytes);
 ```
 
-The grid dimension controls the camera density. Side controls the pixels per view. Their product must be at most 4096. Defaults are 13, 288 and WebP quality 94. Use `npm run examples` to bake the three bundled GLBs. To rebuild the island GLB from its procedural scene first, run `npm run island` with Blender 5.1 on PATH.
+The grid dimension controls the camera density. Side controls the pixels per view. Their product must be at most 4096. Defaults are 13, 288 and WebP quality 94. Use `npm run examples` to rebuild the gallery with [Sparse 20](docs/sparse-ldi.md). This bakes two layers, repacks the second at Q75, then limits its additional bytes to 20% of the first layer. To rebuild the island GLB from its procedural scene first, run `npm run island` with Blender 5.1 on PATH.
 
 ## Embed the player
 
@@ -103,17 +103,17 @@ A sample for each of these 25 extensions passed a small import and bake. A succe
 
 ### Quality and size
 
-Measured file sizes in decimal MB. The impostor column includes the color atlas and compressed depth field. The small JSON manifest and the player are separate.
+Measured file sizes in decimal MB. The impostor column includes color and compressed depth for both layers. The small JSON manifest and the player are separate.
 
 | Example | Triangles | Delivered GLB | Impostor | Views | Pixels per view |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [Pinewater](https://octaveil.dziuin.dev/?model=island&mode=compare) | 124,725 | 8.83 MB | 8.32 MB | 121 | 372 × 372 |
-| [Perseverance](https://octaveil.dziuin.dev/?model=rover&mode=compare) | 199,521 | 10.08 MB | 6.68 MB | 169 | 312 × 312 |
-| [Chronograph Watch](https://octaveil.dziuin.dev/?model=watch&mode=compare) | 100,002 | 7.45 MB | 7.82 MB | 121 | 372 × 372 |
+| [Pinewater](https://octaveil.dziuin.dev/?model=island&mode=compare) | 124,725 | 8.83 MB | 9.75 MB | 121 | 372 × 372 |
+| [Perseverance](https://octaveil.dziuin.dev/?model=rover&mode=compare) | 199,521 | 10.08 MB | 8.01 MB | 169 | 312 × 312 |
+| [Chronograph Watch](https://octaveil.dziuin.dev/?model=watch&mode=compare) | 100,002 | 7.45 MB | 8.71 MB | 121 | 372 × 372 |
 
-The rover GLB uses decoded geometry for the comparison viewer. NASA’s original Draco-compressed download is 4.99 MB, smaller than the baked version. The watch also costs more bytes as an impostor. The gallery publishes its source models intentionally. To serve only the baked representation in your own application, deploy just the player and its three bake files.
+The rover GLB uses decoded geometry for the comparison viewer. NASA’s original Draco-compressed download is 4.99 MB, smaller than the baked version. The island and the watch also cost more bytes as an impostor. The gallery publishes its source models intentionally. To serve only the baked representation in your own application, deploy just the player, manifest and all files referenced by the manifest.
 
-Depth discontinuities, fine wires, specular highlights and newly exposed surfaces can show sampling artifacts. The renderer uses a single visible depth layer and an orthographic camera.
+Depth discontinuities, fine wires, specular highlights and newly exposed surfaces can show sampling artifacts. The renderer uses an orthographic camera. A second layer can fill gaps but cannot reconstruct every hidden surface.
 
 ## Local service
 
@@ -132,6 +132,6 @@ The request waits for a manifest (201). A concurrent request returns 409. A fail
 
 Run `npm test`. Set `OCTAVEIL_INTEGRATION=1` to include a real Chrome bake with OBJ, MTL and a PNG sidecar, plus checks of the embedded player credit.
 
-© 2026 [Anton Dziuin](https://github.com/antondziuin). [Octaveil](https://octaveil.dziuin.dev/) 0.2.1 uses the [Apache License 2.0](LICENSE). You may use it commercially and integrate it into a closed-source application. The visible credit is appreciated and optional. For redistribution, include the license, mark changed files, preserve applicable notices and include attribution from [NOTICE](NOTICE) as described in [section 4](https://www.apache.org/licenses/LICENSE-2.0#redistribution). The static gallery ships copies in `LICENSE.txt` and `NOTICE.txt`.
+© 2026 [Anton Dziuin](https://github.com/antondziuin). [Octaveil](https://octaveil.dziuin.dev/) 0.3.0 uses the [Apache License 2.0](LICENSE). You may use it commercially and integrate it into a closed-source application. The visible credit is appreciated and optional. For redistribution, include the license, mark changed files, preserve applicable notices and include attribution from [NOTICE](NOTICE) as described in [section 4](https://www.apache.org/licenses/LICENSE-2.0#redistribution). The static gallery ships copies in `LICENSE.txt` and `NOTICE.txt`.
 
 [Gallery models and renders](examples/LICENSE.md) have separate terms. See also the [third-party notices](site/public/notices.txt). Dependencies and optional tools retain their respective licenses.

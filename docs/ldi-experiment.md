@@ -1,6 +1,6 @@
 # Two-layer experiment against Octaveil 0.2.1
 
-The experiment is opt-in. The public output in site/public is unchanged.
+These measurements predate 0.3.0. The gallery now uses [Sparse 20](sparse-ldi.md), derived from the two-layer bake.
 
 ## Try it
 

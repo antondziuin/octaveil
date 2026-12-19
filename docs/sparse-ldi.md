@@ -1,6 +1,6 @@
-# Sparse second-layer experiment
+# Sparse second layers
 
-This branch adds an offline pass to the [two-layer experiment](ldi-experiment.md). It is local research code. The original public gallery and the default bake remain single-layer.
+The gallery uses Sparse 20, an offline pass over a [two-layer bake](ldi-experiment.md). Standard CLI bakes remain single-layer unless you request a second layer.
 
 ## Reproduce a bake
 
@@ -22,13 +22,13 @@ const results = await sparse('output/q75', [10,15,20].map(percent => ({
 console.table(results);
 ```
 
-A budget caps the extra bytes relative to the original WebP and OVZ pair. The encoder tries profiles in order and checks their actual encoded sizes for each model. If no profile fits or no hidden surface is useful, it emits a front-only manifest. The client on this branch reads these files, ordinary double-layer files and front-only bakes. The earlier experimental double-layer decoder cannot unpack the sparse stream. Public 0.2.1 ignores the back entry.
+A budget caps the extra bytes relative to the original WebP and OVZ pair. The encoder tries profiles in order and checks their actual encoded sizes for each model. If no profile fits or no hidden surface is useful, it emits a front-only manifest. The 0.3.0 client reads these files, ordinary double-layer files and front-only bakes. The earlier experimental double-layer decoder cannot unpack the sparse stream. Public 0.2.1 ignores the back entry.
 
 ## Algorithm and tradeoffs
 
 The server samples 20 × 20 intermediate views in each grid cell at 576². The four neighboring front views mask all covered pixels. The nearest remaining back fragment votes for its original triangle through an ID texture and an additive scatter pass. Visibility counts saturate at 255 per triangle. The encoder keeps vertices of useful triangles, quantizes their depth and encodes a bit mask plus zigzag prediction residuals. Prediction resets at tile edges. Only the secondary color atlas may be downscaled. Colors extend one texel around retained patches to support interpolation.
 
-The browser decompresses the sparse stream into an ordinary full-resolution R16UI depth texture. This saves transfer bytes. GPU time and resident memory do not scale with the number of retained vertices. Use this representation for filling gaps. It was not optimized for depth merging.
+The browser decompresses the sparse stream into a temporary CPU array. By default, the player uploads nonempty depth blocks and an R16UI page table, leaving color coordinates unchanged. See [GPU storage options](../README.md#sparse-second-layers). Use this representation for filling gaps. It was not optimized for depth merging.
 
 ## Results against 0.2.1
 
@@ -47,3 +47,15 @@ The main 576 poses match the earlier experiment. The independent 960-pose set us
 The 20% cap produced 10.02% overhead on the camera, 11.47% on the watch, 19.89% on the rover and 17.21% on the island. The rover used 4× smaller back color dimensions and a coarser depth step, resulting in local differences. RGB MAE across the original silhouette on the independent views was 8.6700 for Q75 and 8.6717 for Sparse 20, with missing samples replaced by gray 240. Silhouette IoU was 99.2378% and 99.2347% respectively. Those averages can conceal differences on small exposed areas.
 
 Two independent Sparse 20 conversions per scene on an RTX 5080 reproduced the same hashes. They took 9.17–13.11 seconds per model from a prepared Q75 folder. Draws at 1080² averaged 0.134 ms for the front, 0.202 ms for Q75 and 0.204 ms for Sparse 20 in Chrome, over seven batches of 48 frames per model. No loading or display time is included.
+
+## GPU storage in 0.3.0
+
+We compared the same four Sparse 20 bakes with their original dense GPU layout. At 475 frames per model in Chrome on an RTX 5080 and 48 per model in Playwright WebKit on Windows, all 2,092 frames matched byte for byte with depth paging. The optional color layout changed 14,363 of 481,704,448 pixels, by at most two levels per 8-bit channel. Alpha was unchanged.
+
+| Second-layer texture storage | Total across four scenes |
+| --- | ---: |
+| Dense | 281.43 MB |
+| Depth pages and original color (default) | 169.35 MB |
+| Depth and color pages | 41.47 MB |
+
+These are allocated texture sizes including page tables, before driver alignment. They exclude the front layer, render targets and temporary CPU arrays. The network payload is identical for all three modes.

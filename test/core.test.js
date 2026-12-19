@@ -12,6 +12,7 @@ import {
   encodeOctahedron,
   barycentricTri,
 } from '../client/projection.js';
+import { unpackSparse } from '../client/sparse.js';
 import { unpackDepth, validate } from '../client/index.js';
 import { packDepth, within, formats } from '../server/bake.js';
 test('Full sphere projection, including the octahedron fold and poles', () => {
@@ -43,7 +44,13 @@ test('Gallery data files match manifests', async () => {
     const size = validate(m);
     const depth = await readFile(root + m.depth);
     assert.equal(gunzipSync(depth).length, 2 * size * size);
-    assert.equal((await readFile(root + m.color)).length + depth.length, m.bytes);
+    const front = (await readFile(root + m.color)).length + depth.length;
+    const secondary = await readFile(root + m.back.depth);
+    assert.equal((await readFile(root + m.back.color)).length + secondary.length, m.back.bytes);
+    assert.equal(front + m.back.bytes, m.bytes);
+    assert.ok(m.back.bytes <= 0.2 * front);
+    const z = unpackSparse(gunzipSync(secondary), size, m.side, m.back.sparse.step);
+    assert.ok(z.some(Boolean));
     assert.throws(() => validate({ ...m, depth: '../model.glb' }));
     assert.throws(() => validate({ ...m, side: 4096 }));
   }
