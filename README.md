@@ -140,6 +140,6 @@ The request waits for a manifest (201). A concurrent request returns 409. A fail
 
 Run `npm test`. Set `OCTAVEIL_INTEGRATION=1` to include a real Chrome bake with OBJ, MTL and a PNG sidecar, plus checks of the embedded player credit.
 
-© 2026 [Anton Dziuin](https://github.com/antondziuin). [Octaveil](https://octaveil.dziuin.dev/) 0.3.1 uses the [Apache License 2.0](LICENSE). You may use it commercially and integrate it into a closed-source application. The visible credit is appreciated and optional. For redistribution, include the license, mark changed files, preserve applicable notices and include attribution from [NOTICE](NOTICE) as described in [section 4](https://www.apache.org/licenses/LICENSE-2.0#redistribution). The static gallery ships copies in `LICENSE.txt` and `NOTICE.txt`.
+© 2026 [Anton Dziuin](https://github.com/antondziuin). [Octaveil](https://octaveil.dziuin.dev/) 0.4.0 uses the [Apache License 2.0](LICENSE). You may use it commercially and integrate it into a closed-source application. The visible credit is appreciated and optional. For redistribution, include the license, mark changed files, preserve applicable notices and include attribution from [NOTICE](NOTICE) as described in [section 4](https://www.apache.org/licenses/LICENSE-2.0#redistribution). The static gallery ships copies in `LICENSE.txt` and `NOTICE.txt`.
 
 [Gallery models and renders](examples/LICENSE.md) have separate terms. See also the [third-party notices](site/public/notices.txt). Dependencies and optional tools retain their respective licenses.

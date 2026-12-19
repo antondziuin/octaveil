@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 · 2026-12-19
+
+- Recover thin parts from existing front depth samples with the optional `thinDetails: true` player setting. Inspect point count and buffer bytes through `viewer.detailStats`.
+- Capture depth for mostly binary alpha cutouts on eligible materials. Rebake affected assets to recover missing surfaces.
+- Enable the new pass on the M1 Abrams and Cessna 172 demos and rebake the tank to restore its tracks.
+- Expand the Sparse 20 gallery to nine examples. See [measurements and limitations](docs/thin-details.md).
+
 ## 0.3.1 · 2026-12-19
 
 - Reuse the studio camera during orbit and baking. This prevents Three.js from allocating a new refraction buffer every frame on scenes with glass, including Rover and Watch.
