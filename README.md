@@ -66,6 +66,8 @@ By default, the player adds a project link after the canvas and removes it on di
 
 The player blends three views and uses the remaining corner of the same atlas cell only behind uncovered pixels. This extra draw uses the canvas depth buffer and requires no additional downloads. To save GPU work, pass `{ fillGaps: false }`. Both paths follow the equatorial fold on odd grids. Fine structures can still show holes or stray edge pixels.
 
+For narrow parts such as antennas, enable `{ thinDetails: true }`. The player recovers isolated samples from the existing depth atlas. Rebuild assets with cutout textures to capture previously missing depth. See [thin detail measurements and limitations](docs/thin-details.md).
+
 Angles are radians. Set the drawing buffer size before drawing. Call `draw` after changing the pose or resizing. Use a dedicated canvas and dispose the player before replacing it. Recreate it after a WebGL context loss.
 
 ### Sparse second layers
@@ -111,7 +113,7 @@ Measured file sizes in decimal MB. The impostor column includes color and compre
 | [Perseverance](https://octaveil.dziuin.dev/?model=rover&mode=compare) | 199,521 | 10.08 MB | 8.01 MB | 169 | 312 × 312 |
 | [Chronograph Watch](https://octaveil.dziuin.dev/?model=watch&mode=compare) | 100,002 | 7.45 MB | 8.71 MB | 121 | 372 × 372 |
 | [Car Concept](https://octaveil.dziuin.dev/?model=car&mode=compare) | 213,347 | 11.78 MB | 7.26 MB | 169 | 312 × 312 |
-| [M1 Abrams](https://octaveil.dziuin.dev/?model=tank&mode=compare) | 40,167 | 7.91 MB | 4.18 MB | 121 | 372 × 372 |
+| [M1 Abrams](https://octaveil.dziuin.dev/?model=tank&mode=compare) | 40,167 | 7.91 MB | 4.34 MB | 121 | 372 × 372 |
 | [Cessna 172](https://octaveil.dziuin.dev/?model=plane&mode=compare) | 183,894 | 9.27 MB | 3.13 MB | 121 | 372 × 372 |
 | [Boom Box](https://octaveil.dziuin.dev/?model=stereo&mode=compare) | 6,036 | 10.61 MB | 4.58 MB | 121 | 352 × 352 |
 | [Sheen Chair](https://octaveil.dziuin.dev/?model=chair&mode=compare) | 39,936 | 4.13 MB | 5.02 MB | 121 | 320 × 320 |

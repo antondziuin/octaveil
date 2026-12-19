@@ -10,6 +10,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 import sharp from "sharp";
+import { unpackDepth } from "../client/index.js";
+import { gunzipSync } from "node:zlib";
 import { bake } from "../server/bake.js";
 
 test(
@@ -88,7 +90,15 @@ test(
     ]);
     for (const path of [meta.back.color, meta.back.depth])
       assets.set("/" + path, folder + path);
-    for (const file of ["index", "projection", "pose", "shaders", "sparse", "pages"])
+    for (const file of [
+      "index",
+      "projection",
+      "pose",
+      "shaders",
+      "sparse",
+      "pages",
+      "details",
+    ])
       assets.set("/" + file + ".js", "client/" + file + ".js");
     await page.route("**/*", (route) => {
       const url = new URL(route.request().url());
@@ -161,7 +171,8 @@ test(
       };
       for (let i = 0; i < 48; i++)
         mesh.draw({ yaw: i * 0.1, pitch: 0.26, zoom: 1 + i / 100 });
-      if (allocations) throw Error("Orbit allocated " + allocations + " textures");
+      if (allocations)
+        throw Error("Orbit allocated " + allocations + " textures");
       mesh.dispose();
       const a = canvas.nextElementSibling;
       const visible = a.offsetWidth > 0 && a.offsetHeight > 0;
@@ -198,5 +209,72 @@ test(
       true,
       true,
     ]);
+  },
+);
+
+test(
+  "A BLEND cutout writes depth on opaque texels and leaves holes empty",
+  { skip: !process.env.OCTAVEIL_INTEGRATION },
+  async (t) => {
+    const tmp = await mkdtemp(join(tmpdir(), "octaveil-alpha-"));
+    t.after(() => rm(tmp, { recursive: true, force: true }));
+    const pos = [-1, -1, 0, 1, -1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1, 1, 0];
+    const uv = [0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1];
+    const data = Buffer.from(new Float32Array([...pos, ...uv]).buffer);
+    await writeFile(join(tmp, "quad.bin"), data);
+    const pixels = Buffer.alloc(32 * 32 * 4, 255);
+    for (let i = 0; i < 32 * 32; ++i) if (i % 32 < 16) pixels[i * 4 + 3] = 0;
+    await sharp(pixels, { raw: { width: 32, height: 32, channels: 4 } })
+      .png()
+      .toFile(join(tmp, "mask.png"));
+    const gltf = {
+      asset: { version: "2.0" },
+      scene: 0,
+      scenes: [{ nodes: [0] }],
+      nodes: [{ mesh: 0 }],
+      meshes: [
+        {
+          primitives: [
+            { attributes: { POSITION: 0, TEXCOORD_0: 1 }, material: 0 },
+          ],
+        },
+      ],
+      buffers: [{ uri: "quad.bin", byteLength: data.length }],
+      bufferViews: [
+        { buffer: 0, byteLength: 72 },
+        { buffer: 0, byteOffset: 72, byteLength: 48 },
+      ],
+      accessors: [
+        {
+          bufferView: 0,
+          componentType: 5126,
+          type: "VEC3",
+          count: 6,
+          min: [-1, -1, 0],
+          max: [1, 1, 0],
+        },
+        { bufferView: 1, componentType: 5126, type: "VEC2", count: 6 },
+      ],
+      materials: [
+        {
+          alphaMode: "BLEND",
+          doubleSided: true,
+          pbrMetallicRoughness: { baseColorTexture: { index: 0 } },
+        },
+      ],
+      images: [{ uri: "mask.png" }],
+      textures: [{ source: 0 }],
+    };
+    const src = join(tmp, "quad.gltf"),
+      out = join(tmp, "out");
+    await writeFile(src, JSON.stringify(gltf));
+    const meta = await bake(src, out, { grid: 3, side: 64 });
+    const depth = unpackDepth(
+      gunzipSync(await readFile(join(out, meta.depth))),
+      192,
+    );
+    // The central column at the equator faces the test quad.
+    const row = 32 * 192 + 64;
+    assert.notEqual(Boolean(depth[row + 18]), Boolean(depth[row + 46]));
   },
 );

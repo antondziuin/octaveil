@@ -139,6 +139,7 @@ async function load() {
         createViewer(result, './bakes/' + id + '/manifest.json' + revision(models[id]), {
           signal,
           attribution: $('#author'),
+          thinDetails: models[id].thinDetails,
         }).then((v) => {
           if (signal.aborted) v.dispose();
           else viewer = v;

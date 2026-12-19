@@ -8,6 +8,7 @@ import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import sharp from 'sharp';
+import { packDepth } from '../server/bake.js';
 import { packSparse } from '../server/sparse.js';
 
 test(
@@ -102,5 +103,31 @@ test(
       return true;
     });
     assert.equal(ok, true);
+
+    // An isolated one-texel column cannot produce a regular grid triangle.
+    const line = Buffer.alloc(w * w * 4);
+    for (let y = 5; y < side - 5; y++)
+      line.writeUInt16LE(32768, ((side + y) * w + side + 22) * 4);
+    files.set('/' + depth, packDepth(line, w));
+    files.set('/line.json', JSON.stringify({ format: 'octaveil/1', grid, side, color, depth }));
+    const counts = await pg.evaluate(async () => {
+      const { createViewer } = await import('/player.js');
+      const c = document.querySelector('canvas');
+      const gl = c.getContext('webgl2');
+      const counts = [];
+      for (const thinDetails of [false, true, false]) {
+        const v = await createViewer(c, '/line.json', { thinDetails, attribution: false });
+        v.draw({ yaw: 0, pitch: Math.PI / 2 });
+        const pixels = new Uint8Array(c.width * c.height * 4);
+        gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        if (gl.getError()) throw Error('Invalid detail frame');
+        counts.push(pixels.filter((x, i) => i % 4 === 3 && x > 0).length);
+        v.dispose();
+      }
+      return counts;
+    });
+    assert.equal(counts[0], 0);
+    assert.ok(counts[1] >= side - 10);
+    assert.equal(counts[2], 0);
   },
 );

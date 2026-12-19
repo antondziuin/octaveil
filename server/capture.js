@@ -2,6 +2,7 @@
 Copyright 2026 Anton Dziuin
 SPDX-License-Identifier: Apache-2.0
 */
+import { prepareCutouts } from './cutout.js';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -153,6 +154,7 @@ function peelMaterials(model, firstDepth) {
 window.capture = async ({ url, ext, grid, side, layers }) => {
   const renderer = new T.WebGLRenderer({ alpha: true, preserveDrawingBuffer: false });
   const model = await importMesh(url, ext, renderer);
+  prepareCutouts(model);
   const { scene, triangles } = studio(model, renderer);
   const size = side * grid;
   const rt = new T.WebGLRenderTarget(side, side, {

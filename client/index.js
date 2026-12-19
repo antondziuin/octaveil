@@ -2,6 +2,7 @@
 Copyright 2026 Anton Dziuin
 SPDX-License-Identifier: Apache-2.0
 */
+import { detailLayer } from './details.js';
 import { atlasPixels, planPages, packPages } from './pages.js';
 import { unpackSparse } from './sparse.js';
 import { orbit, frameSize, columns } from './pose.js';
@@ -113,7 +114,14 @@ export function lattice(side) {
 export async function createViewer(
   canvas,
   url,
-  { signal, attribution, fillGaps = true, layerMode = 'fill', gpuStorage = 'depth' } = {},
+  {
+    signal,
+    attribution,
+    fillGaps = true,
+    layerMode = 'fill',
+    gpuStorage = 'depth',
+    thinDetails = false,
+  } = {},
 ) {
   const root = new URL(url, document.baseURI);
   async function get(path) {
@@ -241,6 +249,7 @@ export async function createViewer(
   } finally {
     g.pixelStorei(g.UNPACK_ALIGNMENT, alignment);
   }
+  const details = thinDetails ? detailLayer(g, compile, frontData.depth, grid, side) : null;
   const meshes = new Map();
   for (const layer of [front, back]) {
     if (!layer || meshes.has(layer.side)) continue;
@@ -323,6 +332,12 @@ export async function createViewer(
       g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
       bind(front);
       projectView(...cells[k]);
+      // One shared set of details in the first layer. The remaining layers
+      // still participate in depth rejection, occlusion and color blending.
+      if (k === 0 && details) {
+        details.draw(camera, frame, (0.6 * Math.min(w, h) * zoom) / side);
+        current = null;
+      }
       if (back && layerMode === 'merge') {
         bind(back);
         projectView(...cells[k]);
@@ -372,6 +387,7 @@ export async function createViewer(
       g.deleteBuffer(idx);
       g.deleteVertexArray(vao);
     }
+    details?.dispose();
     g.deleteFramebuffer(fbo);
     if (back?.program) g.deleteProgram(back.program.p);
     g.deleteProgram(project.p);
@@ -397,5 +413,5 @@ export async function createViewer(
         depthBytes: 2 * (grid * backSide) ** 2,
         colorBytes: 4 * ((grid * backSide) / (meta.back.sparse?.scale ?? 1)) ** 2,
       });
-  return { draw, dispose, meta, gpuBack };
+  return { draw, dispose, meta, gpuBack, detailStats: details?.stats ?? null };
 }

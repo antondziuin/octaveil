@@ -121,5 +121,7 @@ void main(){
  vec3 w=mask*(uWeights+0.006)*(1.-smoothstep(vec3(0.003),vec3(0.025),z-nearZ));
  float sum=w.x+w.y+w.z;
  if(sum<0.0001)discard;
- pixel=vec4((w.x*a.rgb+w.y*b.rgb+w.z*c.rgb)/sum,1.);
+ // Keep fractional coverage over empty space. The canvas expects premultiplied color.
+ float opacity=max(mask.x,max(mask.y,mask.z));
+ pixel=vec4((w.x*a.rgb+w.y*b.rgb+w.z*c.rgb)/sum*opacity,opacity);
 }`;

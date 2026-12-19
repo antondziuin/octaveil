@@ -3,14 +3,14 @@
   "grid": 11,
   "side": 372,
   "triangles": 40167,
-  "color": "color-6cfc6e34096e4d04.webp",
-  "depth": "depth-20cfce2f4b94afa3.ovz",
-  "bytes": 4183109,
+  "color": "color-df6d5bbba303865c.webp",
+  "depth": "depth-98a7ae67fa51697a.ovz",
+  "bytes": 4342785,
   "back": {
     "side": 372,
-    "color": "color-b72b0d525a671ccf.webp",
-    "depth": "depth-e63a46aa53e941dc.ovz",
-    "bytes": 621540,
+    "color": "color-12f5b0b3bb1eb2bf.webp",
+    "depth": "depth-0a8f455a55fedf61.ovz",
+    "bytes": 638973,
     "sparse": {
       "step": 64,
       "scale": 4
