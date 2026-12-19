@@ -30,20 +30,35 @@ void main(){
 }`;
 export const projectFS = `#version 300 es
 precision highp float;
+uniform highp usampler2D uDepth;
+#ifdef TRACE_BACK
+precision highp int;
+uniform bool hidden;
+#else
 uniform sampler2D uColor;
+#endif
 in vec2 uv;
 in float coverage;
 in float sourceZ;
 out vec4 pixel;
 void main(){
  // Discard triangles that cross the background or bridge a depth step.
- vec2 dx=dFdx(uv)*vec2(textureSize(uColor,0));
- vec2 dy=dFdy(uv)*vec2(textureSize(uColor,0));
+ vec2 dx=dFdx(uv)*vec2(textureSize(uDepth,0));
+ vec2 dy=dFdy(uv)*vec2(textureSize(uDepth,0));
  float det=dx.x*dy.y-dx.y*dy.x;
  vec2 grad=vec2(dy.y,-dy.x)*dFdx(sourceZ)+vec2(-dx.y,dx.x)*dFdy(sourceZ);
  if(coverage<0.999 || det<=0. || length(grad)>0.075*det)discard;
+ #ifdef TRACE_BACK
+ if (!hidden) { pixel = vec4(0.);return; }
+ vec2 pos=uv*vec2(textureSize(uDepth,0))-0.5;
+ ivec2 p=ivec2(floor(pos));
+ int id=p.y*4096+p.x;
+ pixel=vec4(float(id & 255),float((id>>8)&255),float(id>>16),
+   fract(pos.x)+fract(pos.y)>1.?255.:127.)/255.;
+ #else
  vec4 c=texture(uColor,uv);
  pixel=vec4(c.rgb,1.);
+ #endif
 }`;
 export const fullVS = `#version 300 es
 out vec2 v;

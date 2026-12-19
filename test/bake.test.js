@@ -86,7 +86,7 @@ test(
       ["/" + meta.color, folder + meta.color],
       ["/" + meta.depth, folder + meta.depth],
     ]);
-    for (const file of ["index", "projection", "pose", "shaders"])
+    for (const file of ["index", "projection", "pose", "shaders", "sparse"])
       assets.set("/" + file + ".js", "client/" + file + ".js");
     await page.route("**/*", (route) => {
       const url = new URL(route.request().url());

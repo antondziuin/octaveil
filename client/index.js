@@ -2,11 +2,22 @@
 Copyright 2026 Anton Dziuin
 SPDX-License-Identifier: Apache-2.0
 */
+import { unpackSparse } from './sparse.js';
 import { orbit, frameSize, columns } from './pose.js';
 import { cellBasis, cellDirection, encodeOctahedron, barycentricTri } from './projection.js';
 import { projectVS, projectFS, fullVS, blendFS } from './shaders.js';
 
 export function validate(m) {
+  const sparse = m.back?.sparse;
+  if (
+    sparse !== undefined &&
+    (!sparse ||
+      ![16, 32, 64, 128].includes(sparse.step) ||
+      ![1, 2, 4].includes(sparse.scale) ||
+      m.back.side !== m.side ||
+      m.side % sparse.scale !== 0)
+  )
+    throw Error('Invalid sparse layer');
   const checkFiles = (part) =>
     typeof part?.color === 'string' &&
     typeof part?.depth === 'string' &&
@@ -43,9 +54,9 @@ export function unpackDepth(bytes, width) {
   }
   return result;
 }
-async function loadDepth(response, width) {
+export async function loadDepth(response, width, sparse, side) {
   const reader = response.body.pipeThrough(new DecompressionStream('gzip')).getReader();
-  const data = new Uint8Array(width * width * 2);
+  const data = new Uint8Array(width * width * 2 + (sparse ? Math.ceil((width * width) / 8) : 0));
   let offset = 0;
   for (;;) {
     const { done, value } = await reader.read();
@@ -57,9 +68,10 @@ async function loadDepth(response, width) {
     data.set(value, offset);
     offset += value.length;
   }
+  if (sparse) return unpackSparse(data.subarray(0, offset), width, side, sparse.step);
   return unpackDepth(data.subarray(0, offset), width);
 }
-function compile(g, vs, fs) {
+export function compile(g, vs, fs) {
   const p = g.createProgram();
   for (const [stage, code] of [
     [g.VERTEX_SHADER, vs],
@@ -81,7 +93,7 @@ function compile(g, vs, fs) {
   }
   return { p, u };
 }
-function lattice(side) {
+export function lattice(side) {
   const ids = new Uint32Array((side - 1) ** 2 * 6);
   let k = 0;
   for (let y = 0; y < side - 1; y++)
@@ -115,13 +127,14 @@ export async function createViewer(
   async function readLayer(part, size) {
     const [blob, depth] = await Promise.all([
       get(part.color).then((r) => r.blob()),
-      get(part.depth).then((r) => loadDepth(r, size)),
+      get(part.depth).then((r) => loadDepth(r, size, part.sparse, side)),
     ]);
     const image = await createImageBitmap(blob, {
       colorSpaceConversion: 'none',
       premultiplyAlpha: 'none',
     });
-    if (image.width !== size || image.height !== size) {
+    const colorSize = size / (part.sparse?.scale ?? 1);
+    if (image.width !== colorSize || image.height !== colorSize) {
       image.close();
       throw Error('Atlas dimensions do not match');
     }
