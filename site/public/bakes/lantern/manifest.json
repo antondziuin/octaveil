@@ -1,0 +1,19 @@
+{
+  "format": "octaveil/1",
+  "grid": 13,
+  "side": 288,
+  "triangles": 5394,
+  "color": "color-6db1f7ad61cab3e3.webp",
+  "depth": "depth-8d38176fc3481e08.ovz",
+  "bytes": 1806554,
+  "back": {
+    "side": 288,
+    "color": "color-46418a271e6dfe30.webp",
+    "depth": "depth-d233b9a2998f77db.ovz",
+    "bytes": 152501,
+    "sparse": {
+      "step": 16,
+      "scale": 1
+    }
+  }
+}

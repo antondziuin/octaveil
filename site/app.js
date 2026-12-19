@@ -5,6 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import './style.css';
+import { models } from '../examples/gallery.js';
 import { createViewer } from '../client/index.js';
 const $ = (s) => document.querySelector(s);
 const icons = {
@@ -34,35 +35,6 @@ function icon(k) {
   );
 }
 document.querySelectorAll('[data-icon]').forEach((e) => (e.innerHTML = icon(e.dataset.icon)));
-const models = {
-  island: {
-    name: 'Island',
-    yaw: 0.33,
-    pitch: 0.5,
-    zoom: 1.19,
-    shadow: 29,
-    credit: 'Pinewater by Anton Dziuin · CC0',
-    link: 'https://github.com/antondziuin/octaveil/blob/main/examples/island.py',
-  },
-  rover: {
-    name: 'Rover',
-    yaw: -0.68,
-    pitch: 0.37,
-    zoom: 1.13,
-    shadow: 31,
-    credit: 'Perseverance · NASA / JPL-Caltech',
-    link: 'https://science.nasa.gov/3d-resources/mars-2020-perseverance-rover/',
-  },
-  watch: {
-    name: 'Watch',
-    yaw: 0.31,
-    pitch: 0.04,
-    zoom: 1.02,
-    shadow: 40,
-    credit: 'Watch · graphiccompressor, Eric Chadwick / DGG · CC BY 4.0',
-    link: 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChronographWatch',
-  },
-};
 const params = new URLSearchParams(location.search);
 let id = Object.hasOwn(models, params.get('model')) ? params.get('model') : 'island';
 let mode = ['source', 'impostor'].includes(params.get('mode')) ? params.get('mode') : 'compare';
@@ -140,6 +112,8 @@ async function load() {
   $('#credit').textContent = models[id].credit;
   $('#credit').href = models[id].link;
   const url = './models/' + id + '.glb';
+  $('#sourceSize').textContent = $('#bakeSize').textContent = '—';
+  $('#tri').textContent = $('#views').textContent = '';
   status.hidden = false;
   status.className = '';
   status.textContent = 'Loading ' + models[id].name + '…';

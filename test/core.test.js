@@ -2,6 +2,7 @@
 Copyright 2026 Anton Dziuin
 SPDX-License-Identifier: Apache-2.0
 */
+import { models } from '../examples/gallery.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
@@ -38,10 +39,12 @@ test('Every 16-bit depth value, row resets and wraparound', () => {
   assert.throws(() => unpackDepth(new Uint8Array(17), 3));
 });
 test('Gallery data files match manifests', async () => {
-  for (const id of ['island', 'rover', 'watch']) {
+  for (const [id, { grid, side }] of Object.entries(models)) {
     const root = 'site/public/bakes/' + id + '/';
     const m = JSON.parse(await readFile(root + 'manifest.json'));
     const size = validate(m);
+    assert.equal(m.grid, grid);
+    assert.equal(m.side, side);
     const depth = await readFile(root + m.depth);
     assert.equal(gunzipSync(depth).length, 2 * size * size);
     const front = (await readFile(root + m.color)).length + depth.length;

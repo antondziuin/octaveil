@@ -351,15 +351,23 @@ canvas,
   border-top: 1px solid var(--border);
 }
 #models {
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  flex: 1;
+  gap: 8px;
 }
 #models button {
   border: 1px solid var(--border);
   border-radius: 12px;
   font-weight: 550;
   font-size: 14px;
-  gap: 9px;
-  padding: 4px 19px 4px 6px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 8px;
+}
+#models button:hover {
+  background: #f6f7ff;
+  border-color: #b6b3fc;
 }
 #models button[aria-pressed='true'] {
   color: var(--blue);
@@ -368,8 +376,8 @@ canvas,
   background: #f1f1ff;
 }
 #models img {
-  width: 48px;
-  height: 46px;
+  width: 60px;
+  height: 48px;
   object-fit: contain;
 }
 .meta {
@@ -473,6 +481,14 @@ footer a {
   inset: 0;
   z-index: 10;
 }
+@media (max-width: 1180px) {
+  .deck {
+    flex-direction: column;
+  }
+  #models {
+    width: 100%;
+  }
+}
 @media (max-width: 950px) {
   .intro {
     align-items: start;
@@ -489,7 +505,7 @@ footer a {
     padding-left: 13px;
   }
   #models button {
-    padding-right: 10px;
+    font-size: 12px;
   }
   #models img {
     width: 38px;
@@ -581,15 +597,18 @@ footer a {
     justify-content: space-between;
     gap: 6px;
   }
+  #models {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   #models button {
-    flex: 1;
+    flex-direction: row;
     padding: 4px 0;
     gap: 3px;
     font-size: 12px;
   }
   #models img {
-    width: 32px;
-    height: 34px;
+    width: min(10vw, 44px);
+    height: 36px;
   }
   .meta {
     padding: 0 5px;

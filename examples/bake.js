@@ -5,12 +5,14 @@ SPDX-License-Identifier: Apache-2.0
 import { bake } from '../server/bake.js';
 import { repack } from '../server/repack.js';
 import { sparse } from '../server/sparse.js';
+import { models } from './gallery.js';
 
-for (const [id, grid, side] of [
-  ['island', 11, 372],
-  ['rover', 13, 312],
-  ['watch', 11, 372],
-]) {
+const requested = process.argv.slice(2);
+for (const id of requested) {
+  if (!Object.hasOwn(models, id)) throw Error('Unknown example: ' + id);
+}
+for (const id of requested.length ? new Set(requested) : Object.keys(models)) {
+  const { grid, side } = models[id];
   const full = 'output/' + id + '-full';
   const q75 = 'output/' + id + '-q75';
   const output = 'site/public/bakes/' + id;

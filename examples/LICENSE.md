@@ -19,3 +19,14 @@ For this technical demonstration we decoded the Draco mesh, set a raised-mast de
 The sample GLB is unchanged. Octaveil rendered the thumbnail and color and depth atlases from a static pose with demo lighting. Those renderings carry the same CC BY 4.0 credit and terms.
 
 The embedded marks have separate terms. The [Khronos and 3D Commerce logos](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/main/LICENSES/LicenseRef-LegalMark-Khronos.txt) are © 2015 and 2017 The Khronos Group respectively. The [DGG logo](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/main/LICENSES/LicenseRef-LegalMark-DGG.txt) is © 2020 Darmstadt Graphics Group GmbH. No separate rights to the marks are granted here.
+
+## Vehicles and everyday objects
+
+Octaveil distributes the linked GLBs in their original form under the filenames below. The previews and baked color and depth layers are derived from the default static poses, lit with the Octaveil studio. The same asset terms apply to those derivatives.
+
+- [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) (`car.glb`). © 2024 Darmstadt Graphics Group GmbH. Model and textures by Eric Chadwick. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [Khronos and 3D Commerce logos](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/main/Models/CarConcept/LICENSE.md) are excluded from that grant. No endorsement is implied.
+- [Tank](https://poly.pizza/m/FA5daiyZQq) (`tank.glb`) by Quaternius via Poly Pizza. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The source includes animation. The comparison uses its rest pose.
+- [Airplane](https://poly.pizza/m/a3XrQkLNna9) (`plane.glb`) by Poly by Google via Poly Pizza, 2017. [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- [Boom Box](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BoomBox) (`stereo.glb`) by Microsoft, 2017. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- [Sheen Chair](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair) (`chair.glb`). © 2020 Wayfair, LLC. Model by Eric Chadwick. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- [Lantern](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Lantern) (`lantern.glb`). © 2017 Microsoft, initial version by sbtron. Draco compression credit to Frank Galligan, 2018. This demo uses the uncompressed GLB. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).

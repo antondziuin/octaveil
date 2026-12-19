@@ -39,7 +39,7 @@ const result = await bake('model.glb', 'output/preview', { grid: 13, side: 256 }
 console.log(result.bytes);
 ```
 
-The grid dimension controls the camera density. Side controls the pixels per view. Their product must be at most 4096. Defaults are 13, 288 and WebP quality 94. Use `npm run examples` to rebuild the gallery with [Sparse 20](docs/sparse-ldi.md). This bakes two layers, repacks the second at Q75, then limits its additional bytes to 20% of the first layer. To rebuild the island GLB from its procedural scene first, run `npm run island` with Blender 5.1 on PATH.
+The grid dimension controls the camera density. Side controls the pixels per view. Their product must be at most 4096. Defaults are 13, 288 and WebP quality 94. Use `npm run examples` to rebuild the gallery with [Sparse 20](docs/sparse-ldi.md). Pass IDs to rebuild a subset, e.g. `npm run examples -- car plane`. This bakes two layers, repacks the second at Q75, then limits its additional bytes to 20% of the first layer. To rebuild the island GLB from its procedural scene first, run `npm run island` with Blender 5.1 on PATH.
 
 ## Embed the player
 
@@ -110,6 +110,12 @@ Measured file sizes in decimal MB. The impostor column includes color and compre
 | [Pinewater](https://octaveil.dziuin.dev/?model=island&mode=compare) | 124,725 | 8.83 MB | 9.75 MB | 121 | 372 × 372 |
 | [Perseverance](https://octaveil.dziuin.dev/?model=rover&mode=compare) | 199,521 | 10.08 MB | 8.01 MB | 169 | 312 × 312 |
 | [Chronograph Watch](https://octaveil.dziuin.dev/?model=watch&mode=compare) | 100,002 | 7.45 MB | 8.71 MB | 121 | 372 × 372 |
+| [Car Concept](https://octaveil.dziuin.dev/?model=car&mode=compare) | 213,347 | 11.78 MB | 7.26 MB | 169 | 312 × 312 |
+| [Tank](https://octaveil.dziuin.dev/?model=tank&mode=compare) | 7,222 | 0.91 MB | 2.37 MB | 121 | 320 × 320 |
+| [Airplane](https://octaveil.dziuin.dev/?model=plane&mode=compare) | 11,287 | 0.19 MB | 2.88 MB | 169 | 288 × 288 |
+| [Boom Box](https://octaveil.dziuin.dev/?model=stereo&mode=compare) | 6,036 | 10.61 MB | 4.58 MB | 121 | 352 × 352 |
+| [Sheen Chair](https://octaveil.dziuin.dev/?model=chair&mode=compare) | 39,936 | 4.13 MB | 5.02 MB | 121 | 320 × 320 |
+| [Lantern](https://octaveil.dziuin.dev/?model=lantern&mode=compare) | 5,394 | 9.56 MB | 1.81 MB | 169 | 288 × 288 |
 
 The rover GLB uses decoded geometry for the comparison viewer. NASA’s original Draco-compressed download is 4.99 MB, smaller than the baked version. The island and the watch also cost more bytes as an impostor. The gallery publishes its source models intentionally. To serve only the baked representation in your own application, deploy just the player, manifest and all files referenced by the manifest.
 
