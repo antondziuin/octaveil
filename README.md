@@ -111,8 +111,8 @@ Measured file sizes in decimal MB. The impostor column includes color and compre
 | [Perseverance](https://octaveil.dziuin.dev/?model=rover&mode=compare) | 199,521 | 10.08 MB | 8.01 MB | 169 | 312 × 312 |
 | [Chronograph Watch](https://octaveil.dziuin.dev/?model=watch&mode=compare) | 100,002 | 7.45 MB | 8.71 MB | 121 | 372 × 372 |
 | [Car Concept](https://octaveil.dziuin.dev/?model=car&mode=compare) | 213,347 | 11.78 MB | 7.26 MB | 169 | 312 × 312 |
-| [Tank](https://octaveil.dziuin.dev/?model=tank&mode=compare) | 7,222 | 0.91 MB | 2.37 MB | 121 | 320 × 320 |
-| [Airplane](https://octaveil.dziuin.dev/?model=plane&mode=compare) | 11,287 | 0.19 MB | 2.88 MB | 169 | 288 × 288 |
+| [M1 Abrams](https://octaveil.dziuin.dev/?model=tank&mode=compare) | 40,167 | 7.91 MB | 4.18 MB | 121 | 372 × 372 |
+| [Cessna 172](https://octaveil.dziuin.dev/?model=plane&mode=compare) | 183,894 | 9.27 MB | 3.13 MB | 121 | 372 × 372 |
 | [Boom Box](https://octaveil.dziuin.dev/?model=stereo&mode=compare) | 6,036 | 10.61 MB | 4.58 MB | 121 | 352 × 352 |
 | [Sheen Chair](https://octaveil.dziuin.dev/?model=chair&mode=compare) | 39,936 | 4.13 MB | 5.02 MB | 121 | 320 × 320 |
 | [Lantern](https://octaveil.dziuin.dev/?model=lantern&mode=compare) | 5,394 | 9.56 MB | 1.81 MB | 169 | 288 × 288 |

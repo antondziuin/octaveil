@@ -104,6 +104,10 @@ function mark() {
   u.searchParams.set('mode', mode);
   history.replaceState(null, '', u);
 }
+// Keep previews, source files and manifests in sync across cached gallery updates.
+function revision(model) {
+  return model.revision ? '?v=' + model.revision : '';
+}
 async function load() {
   controller?.abort();
   controller = new AbortController();
@@ -111,7 +115,7 @@ async function load() {
   mark();
   $('#credit').textContent = models[id].credit;
   $('#credit').href = models[id].link;
-  const url = './models/' + id + '.glb';
+  const url = './models/' + id + '.glb' + revision(models[id]);
   $('#sourceSize').textContent = $('#bakeSize').textContent = '—';
   $('#tri').textContent = $('#views').textContent = '';
   status.hidden = false;
@@ -132,7 +136,7 @@ async function load() {
       );
     if (!viewer && mode !== 'source')
       jobs.push(
-        createViewer(result, './bakes/' + id + '/manifest.json', {
+        createViewer(result, './bakes/' + id + '/manifest.json' + revision(models[id]), {
           signal,
           attribution: $('#author'),
         }).then((v) => {
@@ -173,7 +177,7 @@ async function load() {
 for (const [key, m] of Object.entries(models)) {
   const b = document.createElement('button');
   b.dataset.id = key;
-  b.innerHTML = '<img alt="" src="./' + key + '.webp">' + m.name;
+  b.innerHTML = '<img alt="" src="./' + key + '.webp' + revision(m) + '">' + m.name;
   b.onclick = () => {
     if (key === id && status.hidden) return;
     mesh?.dispose();

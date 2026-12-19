@@ -1,19 +1,19 @@
 {
   "format": "octaveil/1",
-  "grid": 13,
-  "side": 288,
-  "triangles": 11287,
-  "color": "color-ffada29080debfcf.webp",
-  "depth": "depth-496f9895fd6432dd.ovz",
-  "bytes": 2875128,
+  "grid": 11,
+  "side": 372,
+  "triangles": 183894,
+  "color": "color-da0cbdf66ad23f20.webp",
+  "depth": "depth-701e7153c7d596a5.ovz",
+  "bytes": 3131160,
   "back": {
-    "side": 288,
-    "color": "color-39a8f8e05f86ab8c.webp",
-    "depth": "depth-b6756c05069c1f15.ovz",
-    "bytes": 291292,
+    "side": 372,
+    "color": "color-39c7ec56ec7eb7ab.webp",
+    "depth": "depth-39759ea4c7cc8843.ovz",
+    "bytes": 498867,
     "sparse": {
-      "step": 16,
-      "scale": 1
+      "step": 64,
+      "scale": 4
     }
   }
 }
