@@ -68,6 +68,26 @@ The player blends three views and uses the remaining corner of the same atlas ce
 
 Angles are radians. Set the drawing buffer size before drawing. Call `draw` after changing the pose or resizing. Use a dedicated canvas and dispose the player before replacing it. Recreate it after a WebGL context loss.
 
+### Sparse second layers
+
+For a manifest with `back.sparse`, the player defaults to `gpuStorage: 'depth'`.
+It keeps the original color atlas and moves only nonempty 8 × 8 blocks of
+16-bit depth into a compact texture. A 16-bit lookup table maps empty blocks
+to a shared zero block. This preserves the original color sampling coordinates.
+No rebake or change to the files on the server is required.
+
+Pass `gpuStorage: 'dense'` for the original layout or `gpuStorage: 'pages'`
+to also pack opaque RGB tiles with a one-texel border. The latter can change
+the last bits of filtered colors because the GPU samples at different normalized
+coordinates. It also requires temporary CPU memory for a canvas readback.
+The player keeps a dense layout when packing would cost more memory or exceed
+the page ID limit. Front layers and ordinary two-layer files stay dense.
+
+`player.gpuBack` is null if the second layer is unused. Otherwise its `storage`,
+`depthBytes` (including the page table) and `colorBytes` describe the allocated
+back textures before driver padding. These counts exclude render targets and
+temporary decode buffers. Call `dispose()` to release the textures and shaders.
+
 ## Formats
 
 | Inputs | Import path | What to expect |

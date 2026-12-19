@@ -2,6 +2,7 @@
 Copyright 2026 Anton Dziuin
 SPDX-License-Identifier: Apache-2.0
 */
+import { atlasPixels, planPages, packPages } from './pages.js';
 import { unpackSparse } from './sparse.js';
 import { orbit, frameSize, columns } from './pose.js';
 import { cellBasis, cellDirection, encodeOctahedron, barycentricTri } from './projection.js';
@@ -112,7 +113,7 @@ export function lattice(side) {
 export async function createViewer(
   canvas,
   url,
-  { signal, attribution, fillGaps = true, layerMode = 'fill' } = {},
+  { signal, attribution, fillGaps = true, layerMode = 'fill', gpuStorage = 'depth' } = {},
 ) {
   const root = new URL(url, document.baseURI);
   async function get(path) {
@@ -123,6 +124,7 @@ export async function createViewer(
   const meta = await (await get(root)).json();
   const width = validate(meta),
     { grid, side } = meta;
+  if (!['dense', 'pages', 'depth'].includes(gpuStorage)) throw Error('Unknown GPU storage');
   if (!['front', 'fill', 'merge'].includes(layerMode)) throw Error('Unknown depth layer mode');
   async function readLayer(part, size) {
     const [blob, depth] = await Promise.all([
@@ -171,18 +173,74 @@ export async function createViewer(
       g.texParameteri(target, axis, g.CLAMP_TO_EDGE);
     return tex;
   }
+  // R16UI rows (including the page table) can contain an odd number of texels.
+  function uploadDepth(w, h, values) {
+    const z = texture(flat, g.NEAREST);
+    g.texImage2D(flat, 0, g.R16UI, w, h, 0, g.RED_INTEGER, g.UNSIGNED_SHORT, values);
+    return z;
+  }
   function upload({ image, depth }, side) {
     const size = grid * side;
     const rgb = texture(flat, g.LINEAR);
     g.texImage2D(flat, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, image);
     image.close();
-    const z = texture(flat, g.NEAREST);
-    g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
-    g.texImage2D(flat, 0, g.R16UI, size, size, 0, g.RED_INTEGER, g.UNSIGNED_SHORT, depth);
+    const z = uploadDepth(size, size, depth);
     return { rgb, z, side };
   }
-  const front = upload(frontData, side),
-    back = backData && upload(backData, backSide);
+  function uploadBack(data) {
+    if (!meta.back.sparse || gpuStorage === 'dense') return upload(data, backSide);
+    const { image, depth } = data;
+    const { scale } = meta.back.sparse;
+    let plan = planPages(depth, width, scale, gpuStorage === 'pages');
+    if (!plan) return upload(data, backSide);
+    const pixels = plan.packColor && atlasPixels(image);
+    if (plan.packColor && !pixels)
+      plan = { ...plan, packColor: false, colorBytes: 4 * image.width * image.height };
+    const { z: packed, colors } = packPages(plan, depth, pixels);
+    const { cols, rows, n, ids, stride, depthBytes, colorBytes } = plan;
+    const rgb = texture(flat, g.LINEAR);
+    if (colors)
+      g.texImage2D(
+        flat,
+        0,
+        g.RGBA8,
+        cols * stride,
+        rows * stride,
+        0,
+        g.RGBA,
+        g.UNSIGNED_BYTE,
+        colors,
+      );
+    else g.texImage2D(flat, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, image);
+    image.close();
+    const z = uploadDepth(cols * 8, rows * 8, packed);
+    const pages = uploadDepth(n, n, ids);
+    const define = (code) =>
+      code.replace(
+        '#version 300 es',
+        '#version 300 es\n#define PAGED' + (colors ? '\n#define PAGED_COLOR' : ''),
+      );
+    const program = compile(g, define(projectVS), define(projectFS));
+    return {
+      rgb,
+      z,
+      side: backSide,
+      pages,
+      cols,
+      program,
+      scale,
+      stats: { count: plan.count, depthBytes, colorBytes, storage: colors ? 'pages' : 'depth' },
+    };
+  }
+  const alignment = g.getParameter(g.UNPACK_ALIGNMENT);
+  let front, back;
+  try {
+    g.pixelStorei(g.UNPACK_ALIGNMENT, 2);
+    front = upload(frontData, side);
+    back = backData && uploadBack(backData);
+  } finally {
+    g.pixelStorei(g.UNPACK_ALIGNMENT, alignment);
+  }
   const meshes = new Map();
   for (const layer of [front, back]) {
     if (!layer || meshes.has(layer.side)) continue;
@@ -221,11 +279,29 @@ export async function createViewer(
     g.viewport(0, 0, w, h);
     g.bindFramebuffer(g.FRAMEBUFFER, fbo);
     g.enable(g.DEPTH_TEST);
-    g.useProgram(project.p);
-    const u = project.u;
+    let u;
+    const camera = columns(cam),
+      frame = frameSize(w / h, zoom);
     let current, mesh;
     function bind(layer) {
       if (layer === current) return;
+      if (!current || layer.program !== current.program) {
+        const program = layer.program || project;
+        g.useProgram(program.p);
+        u = program.u;
+        g.uniform1i(u.uColor, 0);
+        g.uniform1i(u.uDepth, 1);
+        g.uniformMatrix3fv(u.uCamera, false, camera);
+        g.uniform2fv(u.uFrame, frame);
+        if (layer.pages) {
+          g.activeTexture(g.TEXTURE2);
+          g.bindTexture(flat, layer.pages);
+          g.uniform1i(u.uPages, 2);
+          g.uniform1i(u.uWidth, width);
+          g.uniform1i(u.uCols, layer.cols);
+          if (u.uScale) g.uniform1i(u.uScale, layer.scale);
+        }
+      }
       current = layer;
       mesh = meshes.get(layer.side);
       g.bindVertexArray(mesh.vao);
@@ -235,11 +311,6 @@ export async function createViewer(
       g.bindTexture(flat, layer.z);
       g.uniform1i(u.uSide, layer.side);
     }
-    g.uniform1i(u.uColor, 0);
-    g.uniform1i(u.uDepth, 1);
-
-    g.uniformMatrix3fv(u.uCamera, false, columns(cam));
-    g.uniform2fv(u.uFrame, frameSize(w / h, zoom));
     g.clearColor(0, 0, 0, 0);
     function projectView(x, y) {
       g.uniform2i(u.uCell, x, y);
@@ -295,13 +366,14 @@ export async function createViewer(
   function dispose() {
     if (credit && !attribution) credit.remove();
     dead = true;
-    for (const t of [front.rgb, front.z, back?.rgb, back?.z, layers, depths])
+    for (const t of [front.rgb, front.z, back?.rgb, back?.z, back?.pages, layers, depths])
       if (t) g.deleteTexture(t);
     for (const { idx, vao } of meshes.values()) {
       g.deleteBuffer(idx);
       g.deleteVertexArray(vao);
     }
     g.deleteFramebuffer(fbo);
+    if (back?.program) g.deleteProgram(back.program.p);
     g.deleteProgram(project.p);
     g.deleteProgram(blend.p);
   }
@@ -318,5 +390,12 @@ export async function createViewer(
       canvas.after(credit);
     }
   }
-  return { draw, dispose, meta };
+  const gpuBack = !back
+    ? null
+    : (back.stats ?? {
+        storage: 'dense',
+        depthBytes: 2 * (grid * backSide) ** 2,
+        colorBytes: 4 * ((grid * backSide) / (meta.back.sparse?.scale ?? 1)) ** 2,
+      });
+  return { draw, dispose, meta, gpuBack };
 }
