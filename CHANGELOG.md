@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 · 2026-12-19
+
+- Follow the octahedral fold when choosing three source views on odd grids.
+- Render the fourth view behind gaps in those three views. Set `fillGaps: false` for the three-pass path.
+- Existing bakes work unchanged.
+
 ## 0.2.0 · 2026-12-19
 
 - Bake static scenes from the CLI, Node.js or a private HTTP service.

@@ -2,6 +2,7 @@
 Copyright 2026 Anton Dziuin
 SPDX-License-Identifier: Apache-2.0
 */
+import { build } from "esbuild";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
@@ -59,7 +60,7 @@ test(
 );
 
 test(
-  "Embedded player credit supports default, custom and disabled placement",
+  "Embedded player credit and oblique silhouette coverage",
   { skip: !process.env.OCTAVEIL_INTEGRATION },
   async (t) => {
     const executablePath = process.env.CHROME_PATH;
@@ -71,9 +72,16 @@ test(
     });
     t.after(() => browser.close());
     const page = await browser.newPage();
-    const folder = "site/public/bakes/island/";
+    const folder = "site/public/bakes/watch/";
+    const reference = await build({
+      entryPoints: ["site/reference.js"],
+      bundle: true,
+      format: "esm",
+      write: false,
+    });
     const meta = JSON.parse(await readFile(folder + "manifest.json"));
     const assets = new Map([
+      ["/watch.glb", "site/public/models/watch.glb"],
       ["/manifest.json", folder + "manifest.json"],
       ["/" + meta.color, folder + meta.color],
       ["/" + meta.depth, folder + meta.depth],
@@ -87,6 +95,11 @@ test(
           contentType: "text/html",
           body: "<canvas></canvas>",
         });
+      if (url.pathname === "/reference.js")
+        return route.fulfill({
+          contentType: "text/javascript",
+          body: reference.outputFiles[0].text,
+        });
       const path = assets.get(url.pathname);
       return path ? route.fulfill({ path }) : route.abort();
     });
@@ -94,14 +107,56 @@ test(
     const result = await page.evaluate(async () => {
       const { createViewer } = await import("/index.js");
       const canvas = document.querySelector("canvas");
+      canvas.width = canvas.height = 352;
       const open = (attribution) =>
         createViewer(canvas, "/manifest.json", { attribution });
       const player = await open();
-      player.draw();
+      const { reference } = await import("/reference.js");
+      const original = document.createElement("canvas");
+      original.width = original.height = 352;
+      const mesh = await reference(
+        original,
+        "/watch.glb",
+        new AbortController().signal,
+      );
+      const copy = document.createElement("canvas");
+      copy.width = copy.height = 352;
+      const ctx = copy.getContext("2d");
+      function pixels(source) {
+        ctx.clearRect(0, 0, 352, 352);
+        ctx.drawImage(source, 0, 0);
+        return ctx.getImageData(0, 0, 352, 352).data;
+      }
+      for (const deg of [-2, 2]) {
+        const pose = {
+          yaw: (182 * Math.PI) / 180,
+          pitch: (deg * Math.PI) / 180,
+          zoom: 1.06,
+        };
+        mesh.draw(pose);
+        player.draw(pose);
+        const ref = pixels(original),
+          baked = pixels(canvas);
+        let total = 0,
+          mismatch = 0;
+        for (let i = 3; i < ref.length; i += 4) {
+          if (ref[i] > 127) total++;
+          if (ref[i] > 127 !== baked[i] > 127) mismatch++;
+        }
+        if (total < 10000 || mismatch / total > 0.02)
+          throw Error(
+            `Silhouette mismatch at ${deg} degrees: ${mismatch}/${total}`,
+          );
+      }
+      mesh.dispose();
       const a = canvas.nextElementSibling;
       const visible = a.offsetWidth > 0 && a.offsetHeight > 0;
       player.dispose();
-      const hidden = await open(false);
+      const hidden = await createViewer(canvas, "/manifest.json", {
+        attribution: false,
+        fillGaps: false,
+      });
+      hidden.draw();
       const omitted = !document.querySelector("a");
       hidden.dispose();
       const host = document.createElement("a");

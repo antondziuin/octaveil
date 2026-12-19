@@ -88,7 +88,7 @@ function lattice(side) {
   return ids;
 }
 // The player owns this canvas. Draw on demand or from your animation loop.
-export async function createViewer(canvas, url, { signal, attribution } = {}) {
+export async function createViewer(canvas, url, { signal, attribution, fillGaps = true } = {}) {
   const root = new URL(url, document.baseURI);
   async function get(path) {
     const r = await fetch(new URL(path, root), { signal });
@@ -110,11 +110,17 @@ export async function createViewer(canvas, url, { signal, attribution } = {}) {
     image.close();
     throw Error('Atlas dimensions do not match');
   }
-  const g = canvas.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: true });
+  const g = canvas.getContext('webgl2', {
+    alpha: true,
+    antialias: false,
+    premultipliedAlpha: true,
+  });
   if (!g) {
     image.close();
     throw Error('WebGL 2 is required');
   }
+  // Reuse the canvas depth buffer for a fallback behind the blended layers.
+  const fallback = fillGaps && g.getContextAttributes().depth;
   const project = compile(g, projectVS, projectFS),
     blend = compile(g, fullVS, blendFS);
   const flat = g.TEXTURE_2D,
@@ -180,18 +186,27 @@ export async function createViewer(canvas, url, { signal, attribution } = {}) {
     g.uniformMatrix3fv(u.uCamera, false, columns(cam));
     g.uniform2fv(u.uFrame, frameSize(w / h, zoom));
     g.clearColor(0, 0, 0, 0);
-    for (let k = 0; k < 3; k++) {
-      const [x, y] = cells[k];
-      g.framebufferTextureLayer(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, layers, 0, k);
-      g.framebufferTextureLayer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, depths, 0, k);
-      g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+    function projectView(x, y) {
       g.uniform2i(u.uCell, x, y);
       g.uniformMatrix3fv(u.uSource, false, columns(cellBasis(cellDirection(x, y, 'full', grid))));
       g.drawElements(g.TRIANGLES, indices.length, g.UNSIGNED_INT, 0);
     }
+    for (let k = 0; k < 3; k++) {
+      g.framebufferTextureLayer(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, layers, 0, k);
+      g.framebufferTextureLayer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, depths, 0, k);
+      g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+      projectView(...cells[k]);
+    }
     g.bindFramebuffer(g.FRAMEBUFFER, null);
+    g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+    if (fallback) {
+      // Each grid coordinate occurs twice among the four corners. XOR of
+      // the chosen three gives the remaining corner for either diagonal.
+      // blendFS overwrites this view everywhere except discarded pixels.
+      const [a, b, c] = cells;
+      projectView(a[0] ^ b[0] ^ c[0], a[1] ^ b[1] ^ c[1]);
+    }
     g.disable(g.DEPTH_TEST);
-    g.clear(g.COLOR_BUFFER_BIT);
     g.useProgram(blend.p);
     g.activeTexture(g.TEXTURE0);
     g.bindTexture(array, layers);

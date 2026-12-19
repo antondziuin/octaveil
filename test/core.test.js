@@ -52,3 +52,35 @@ test('Model sidecar path cannot leave its folder', async () => {
   await assert.rejects(within('client', '../package.json'));
   assert.equal(new Set(formats).size, 25);
 });
+
+test('Every odd full-sphere grid interpolates within a single octahedral face', () => {
+  function octPoint(u, v) {
+    const f = decodeOctahedron(u, v);
+    const length = Math.abs(f[0]) + Math.abs(f[1]) + Math.abs(f[2]);
+    return f.map((x) => x / length);
+  }
+  for (let n = 2; n <= 32; n += 2) {
+    for (let x = 0; x < n; x++) {
+      for (let y = 0; y < n; y++) {
+        for (const [a, b] of [
+          [0.2, 0.4],
+          [0.8, 0.6],
+          [0.5, 0.5],
+        ]) {
+          const u = (x + a) / n,
+            v = (y + b) / n;
+          const { cells, weights } = barycentricTri(u, v, n + 1);
+          const samples = cells.map(([i, j]) => octPoint(i / n, j / n));
+          const expected = octPoint(u, v);
+          for (let k = 0; k < 3; k++) {
+            const p = samples.reduce((sum, sample, i) => sum + weights[i] * sample[k], 0);
+            assert.ok(
+              Math.abs(p - expected[k]) < 1e-10,
+              `Fold crossed at ${u},${v} on grid ${n + 1}`,
+            );
+          }
+        }
+      }
+    }
+  }
+});

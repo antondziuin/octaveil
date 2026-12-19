@@ -64,6 +64,8 @@ Copy `client/` to your web root along with a baked folder. Serve over HTTP(S). U
 
 By default, the player adds a project link after the canvas and removes it on disposal. For fullscreen or custom layouts, pass `{ attribution: document.querySelector("#credit") }` as the third argument, with a dedicated visible anchor inside your viewer container. The host owns this anchor. To omit the optional on-screen link, pass `{ attribution: false }`. This does not change the redistribution terms.
 
+The player blends three views and uses the remaining corner of the same atlas cell only behind uncovered pixels. This extra draw uses the canvas depth buffer and requires no additional downloads. To save GPU work, pass `{ fillGaps: false }`. Both paths follow the equatorial fold on odd grids. Fine structures can still show holes or stray edge pixels.
+
 Angles are radians. Set the drawing buffer size before drawing. Call `draw` after changing the pose or resizing. Use a dedicated canvas and dispose the player before replacing it. Recreate it after a WebGL context loss.
 
 ## Formats
@@ -110,6 +112,6 @@ The request waits for a manifest (201). A concurrent request returns 409. A fail
 
 Run `npm test`. Set `OCTAVEIL_INTEGRATION=1` to include a real Chrome bake with OBJ, MTL and a PNG sidecar, plus checks of the embedded player credit.
 
-© 2026 [Anton Dziuin](https://github.com/antondziuin). [Octaveil](https://octaveil.dziuin.dev/) 0.2.0 uses the [Apache License 2.0](LICENSE). You may use it commercially and integrate it into a closed-source application. The visible credit is appreciated and optional. For redistribution, include the license, mark changed files, preserve applicable notices and include attribution from [NOTICE](NOTICE) as described in [section 4](https://www.apache.org/licenses/LICENSE-2.0#redistribution). The static gallery ships copies in `LICENSE.txt` and `NOTICE.txt`.
+© 2026 [Anton Dziuin](https://github.com/antondziuin). [Octaveil](https://octaveil.dziuin.dev/) 0.2.1 uses the [Apache License 2.0](LICENSE). You may use it commercially and integrate it into a closed-source application. The visible credit is appreciated and optional. For redistribution, include the license, mark changed files, preserve applicable notices and include attribution from [NOTICE](NOTICE) as described in [section 4](https://www.apache.org/licenses/LICENSE-2.0#redistribution). The static gallery ships copies in `LICENSE.txt` and `NOTICE.txt`.
 
 [Gallery models and renders](examples/LICENSE.md) have separate terms. See also the [third-party notices](site/public/notices.txt). Dependencies and optional tools retain their respective licenses.

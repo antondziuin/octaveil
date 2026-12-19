@@ -108,7 +108,9 @@ export function decodeOctahedron(u, v, layout = LAYOUT_FULL, octExp = 1.0) {
     }
     n = normalize3(px, py, pz);
   }
-  return octExp > 0 && Math.abs(octExp - 1.0) > 1e-6 ? _warpOctY(n[0], n[1], n[2], 1.0 / octExp) : n;
+  return octExp > 0 && Math.abs(octExp - 1.0) > 1e-6
+    ? _warpOctY(n[0], n[1], n[2], 1.0 / octExp)
+    : n;
 }
 
 /**
@@ -164,12 +166,12 @@ export function useGuardedDiagonals(gridSize, layout, octExp) {
 
 /**
  * Find the 3 lattice vertices and barycentric weights containing octahedral UV `(u, v)`.
- * The alternate diagonal stays away from the equatorial fold and the poles.
+ * On odd full-sphere grids, split cells on the equator along the fold.
  * Both splits interpolate the same two endpoints along each shared edge.
  *
  * @param {number} u @param {number} v
  * @param {number} [gridSize=GRID_SIZE]
- * @param {string} [layout=LAYOUT_HEMI]
+ * @param {string} [layout=LAYOUT_FULL]
  * @param {number} [octExp=1]
  * @returns {{ cells: [[number, number], [number, number], [number, number]], weights: [number, number, number] }}
  */
@@ -181,17 +183,24 @@ export function barycentricTri(u, v, gridSize = GRID_SIZE, layout = LAYOUT_FULL,
   const iy = Math.min(Math.floor(gy), maxCell);
   const fx = gx - ix;
   const fy = gy - iy;
-  if (useGuardedDiagonals(gridSize, layout, octExp)) {
-    const x = ix - 7,
-      y = iy - 7;
-    const d = Math.abs(x) + Math.abs(y);
-    if (x * y > 0 && ((d >= 3 && d <= 6) || (d >= 9 && d <= 12))) {
-      const near = fx + fy <= 1;
-      return {
-        cells: [near ? [ix, iy] : [ix + 1, iy + 1], [ix + 1, iy], [ix, iy + 1]],
-        weights: near ? [1 - fx - fy, fx, fy] : [fx + fy - 1, 1 - fy, 1 - fx],
-      };
-    }
+  // Grid units relative to the octahedron center, measured at cell centers.
+  // A fold cell in the ++ or -- quadrant needs the descending diagonal.
+  // The other split can pick three cameras on one great circle near a side
+  // view. None of those samples sees the surface coming into view.
+  const radius = (gridSize - 1) / 2;
+  const x = ix + 0.5 - radius,
+    y = iy + 0.5 - radius;
+  const distance = Math.abs(x) + Math.abs(y);
+  const onFold = layout === LAYOUT_FULL && distance === radius;
+  const guarded =
+    useGuardedDiagonals(gridSize, layout, octExp) &&
+    ((distance >= 3 && distance <= 6) || (distance >= 9 && distance <= 12));
+  if (x * y > 0 && (onFold || guarded)) {
+    const near = fx + fy <= 1;
+    return {
+      cells: [near ? [ix, iy] : [ix + 1, iy + 1], [ix + 1, iy], [ix, iy + 1]],
+      weights: near ? [1 - fx - fy, fx, fy] : [fx + fy - 1, 1 - fy, 1 - fx],
+    };
   }
   if (fx >= fy) {
     return {
