@@ -58,7 +58,18 @@ Copy `client/` to your web root along with a baked folder. Serve over HTTP(S). U
     pose.yaw -= event.movementX * 0.01;
     player.draw(pose);
   };
-  window.addEventListener('pagehide', () => player.dispose(), { once: true });
+  let disposed = false;
+  function disposeViewer() {
+    if (disposed) return;
+    disposed = true;
+    window.removeEventListener('pagehide', onPageHide);
+    canvas.onpointermove = null;
+    player.dispose();
+  }
+  function onPageHide(event) {
+    if (!event.persisted) disposeViewer();
+  }
+  window.addEventListener('pagehide', onPageHide);
 </script>
 ```
 
@@ -68,7 +79,7 @@ The player blends three views and uses the remaining corner of the same atlas ce
 
 For narrow parts such as antennas, enable `{ thinDetails: true }`. The player recovers isolated samples from the existing depth atlas. Rebuild assets with cutout textures to capture previously missing depth. See [thin detail measurements and limitations](docs/thin-details.md).
 
-Angles are radians. Set the drawing buffer size before drawing. Call `draw` after changing the pose or resizing. Use a dedicated canvas and dispose the player before replacing it. Recreate it after a WebGL context loss.
+Angles are radians. Set the drawing buffer size before drawing. Call `draw` after changing the pose or resizing. The example keeps the player alive when the page enters the browser’s back/forward cache. Call `disposeViewer()` from your host’s teardown before removing or replacing the canvas. If the WebGL context is lost, tear down and recreate the player.
 
 ### Sparse second layers
 
