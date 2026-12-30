@@ -75,25 +75,35 @@ export async function loadDepth(response, width, sparse, side) {
 }
 export function compile(g, vs, fs) {
   const p = g.createProgram();
-  for (const [stage, code] of [
-    [g.VERTEX_SHADER, vs],
-    [g.FRAGMENT_SHADER, fs],
-  ]) {
-    const s = g.createShader(stage);
-    g.shaderSource(s, code);
-    g.compileShader(s);
-    if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(s));
-    g.attachShader(p, s);
-    g.deleteShader(s);
+  if (!p) throw Error('WebGL program creation failed');
+  try {
+    for (const [stage, code] of [
+      [g.VERTEX_SHADER, vs],
+      [g.FRAGMENT_SHADER, fs],
+    ]) {
+      const s = g.createShader(stage);
+      if (!s) throw Error('WebGL shader creation failed');
+      try {
+        g.shaderSource(s, code);
+        g.compileShader(s);
+        if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(s));
+        g.attachShader(p, s);
+      } finally {
+        g.deleteShader(s);
+      }
+    }
+    g.linkProgram(p);
+    if (!g.getProgramParameter(p, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(p));
+    const u = {};
+    for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) {
+      const name = g.getActiveUniform(p, i).name;
+      u[name] = g.getUniformLocation(p, name);
+    }
+    return { p, u };
+  } catch (error) {
+    g.deleteProgram(p);
+    throw error;
   }
-  g.linkProgram(p);
-  if (!g.getProgramParameter(p, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(p));
-  const u = {};
-  for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) {
-    const name = g.getActiveUniform(p, i).name;
-    u[name] = g.getUniformLocation(p, name);
-  }
-  return { p, u };
 }
 export function lattice(side) {
   const ids = new Uint32Array((side - 1) ** 2 * 6);
@@ -139,16 +149,22 @@ export async function createViewer(
       get(part.color).then((r) => r.blob()),
       get(part.depth).then((r) => loadDepth(r, size, part.sparse, side)),
     ]);
+    signal?.throwIfAborted();
     const image = await createImageBitmap(blob, {
       colorSpaceConversion: 'none',
       premultiplyAlpha: 'none',
     });
-    const colorSize = size / (part.sparse?.scale ?? 1);
-    if (image.width !== colorSize || image.height !== colorSize) {
+    try {
+      // Decoding cannot be aborted, but a superseded viewer need not initialize.
+      signal?.throwIfAborted();
+      const colorSize = size / (part.sparse?.scale ?? 1);
+      if (image.width !== colorSize || image.height !== colorSize)
+        throw Error('Atlas dimensions do not match');
+      return { image, depth };
+    } catch (error) {
       image.close();
-      throw Error('Atlas dimensions do not match');
+      throw error;
     }
-    return { image, depth };
   }
   const g = canvas.getContext('webgl2', {
     alpha: true,
@@ -161,15 +177,19 @@ export async function createViewer(
   const useBack = meta.back && layerMode !== 'front' && (layerMode === 'merge' || fallback);
   const frontData = await readLayer(meta, width);
   const backSide = meta.back?.side ?? side;
-  let backData;
+  let backData, project, blend;
   try {
+    signal?.throwIfAborted();
     if (useBack) backData = await readLayer(meta.back, backSide * grid);
+    signal?.throwIfAborted();
+    project = compile(g, projectVS, projectFS);
+    blend = compile(g, fullVS, blendFS);
   } catch (error) {
     frontData.image.close();
+    backData?.image.close();
+    if (project) g.deleteProgram(project.p);
     throw error;
   }
-  const project = compile(g, projectVS, projectFS),
-    blend = compile(g, fullVS, blendFS);
   const flat = g.TEXTURE_2D,
     array = g.TEXTURE_2D_ARRAY;
   function texture(target, filter) {
